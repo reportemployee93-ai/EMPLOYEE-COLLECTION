@@ -44,7 +44,6 @@
         .back-icon:hover { transform: translateX(-4px); }
         .page-header h3 { font-size: 18px; font-weight: 600; }
 
-        /* OLD / NEW Mode Switcher */
         .mode-switcher {
             display: flex;
             background: rgba(0, 0, 0, 0.28);
@@ -54,23 +53,14 @@
             gap: 6px;
         }
         .mode-btn {
-            padding: 7px 14px;
-            border: none;
-            border-radius: 7px;
-            background: transparent;
-            color: rgba(255, 255, 255, 0.7);
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.25s;
-            display: flex;
-            align-items: center;
-            gap: 6px;
+            padding: 7px 14px; border: none; border-radius: 7px;
+            background: transparent; color: rgba(255, 255, 255, 0.7);
+            font-size: 12.5px; font-weight: 600; cursor: pointer; transition: 0.25s;
+            display: flex; align-items: center; gap: 6px;
         }
         .mode-btn.active {
             background: linear-gradient(135deg, #00d2ff, #3a7bd5);
-            color: #fff;
-            box-shadow: 0 4px 12px rgba(0, 210, 255, 0.3);
+            color: #fff; box-shadow: 0 4px 12px rgba(0, 210, 255, 0.3);
         }
 
         .no-perm-box {
@@ -100,16 +90,11 @@
         .input-group select option { background: #1f363d; color: white; }
         .input-group input:focus, .input-group select:focus { border-color: #00d2ff; }
 
-        /* PDF Upload Box */
         .pdf-upload-box {
             border: 2px dashed rgba(0, 210, 255, 0.45);
             background: rgba(0, 210, 255, 0.06);
-            border-radius: 12px;
-            padding: 18px;
-            text-align: center;
-            margin-bottom: 14px;
-            cursor: pointer;
-            transition: 0.25s;
+            border-radius: 12px; padding: 18px; text-align: center;
+            margin-bottom: 14px; cursor: pointer; transition: 0.25s;
         }
         .pdf-upload-box:hover { background: rgba(0, 210, 255, 0.12); border-color: #00d2ff; }
         .pdf-upload-box i { font-size: 28px; color: #00d2ff; margin-bottom: 6px; }
@@ -180,7 +165,6 @@
                     <h3>Assign Accounts</h3>
                 </div>
 
-                <!-- OLD / NEW TOGGLE -->
                 <div class="mode-switcher" id="modeSwitcher" style="display:none;">
                     <button type="button" class="mode-btn active" id="btnModeOld" onclick="switchMode('OLD')">
                         <i class="fas fa-keyboard"></i> OLD (Manual)
@@ -191,14 +175,12 @@
                 </div>
             </div>
 
-            <!-- NO PERMISSION MESSAGE -->
             <div id="noPermBox" class="no-perm-box" style="display:none;">
                 <i class="fas fa-lock"></i>
                 <h4>No Permission</h4>
                 <p>This option is currently disabled by Admin. Please contact your Admin for access.</p>
             </div>
 
-            <!-- ALLOWED FORMS WRAPPER -->
             <div id="assignContentWrap" style="display:none;">
                 <div class="form-row">
                     <div class="input-group">
@@ -238,7 +220,7 @@
                     <div class="pdf-upload-box" onclick="document.getElementById('pdfFileInput').click()">
                         <i class="fas fa-cloud-upload-alt"></i>
                         <p id="pdfFileNameLabel">Click to Upload Due List PDF</p>
-                        <span>Software-generated Due List PDFs supported (Auto detects Regular/Matured, INS, Name, Vehicle No & Due Amount)</span>
+                        <span>Software-generated Due List PDFs supported (Auto detects Regular/Matured, INS, Name (Surname), Vehicle No & Due Amount)</span>
                         <input type="file" id="pdfFileInput" accept="application/pdf" style="display:none;" onchange="handleFileSelected()">
                     </div>
 
@@ -531,11 +513,11 @@
             return set;
         }
 
-        // Extract exact "NAME (SURNAME)" from Party Address column (up to closing ")")
+        // Strict extractor: picks ONLY "NAME (SURNAME)" from Party Address column, ignoring door numbers & address brackets
         function extractPartyNameWithSurname(partyItems) {
             if (!partyItems || !partyItems.length) return '';
 
-            // Group text items into visual lines by Y coordinate (within 3pt tolerance)
+            // Group text items into visual lines by Y coordinate
             const lines = [];
             partyItems.forEach(it => {
                 let line = lines.find(l => Math.abs(l.y - it.y) <= 3);
@@ -547,23 +529,39 @@
             });
             lines.sort((a, b) => b.y - a.y);
 
-            const orderedText = lines
-                .slice(0, 4)
+            const fullText = lines
                 .map(l => l.items.sort((a, b) => a.x - b.x).map(i => i.str).join(' '))
                 .join(' ')
                 .replace(/\s+/g, ' ')
                 .trim();
 
-            // Primary rule: capture from start up to the closing ")" of (SURNAME)
-            const surnameMatch = orderedText.match(/^([A-Z0-9\s\.]+?\([^)]+\))/i);
-            if (surnameMatch && surnameMatch[1]) {
-                return surnameMatch[1].replace(/\s+/g, ' ').trim();
+            const badNameWords = /\b(HOUSE|OWN|RENT|NO|DR|WARD|NEAR|ROAD|TEMPLE|CHURCH|COLONY|DIST|ADR|ADHAR|AADHAR|FARMER|WORK|JOB|DRIVER|SCHOOL|OPP|CENTER|STREET|BAZAR|MANDAL|GUNTUR|BAPATLA|KRISHNA|TENALI|REPALLE|NAGARAM|KOLLURU|VEMURU)\b/i;
+            const badSurnameWords = /^(V|M|MD|DT|OR|AD|V\s*&\s*M|MD\s*&\s*DT|V\s*&\s*MD)$/i;
+
+            // Find all "NAME (SURNAME)" patterns in the Party Address text
+            const regex = /([A-Z][A-Z\s\.]{1,35}?)\s*\(\s*([A-Z][A-Z\s]{2,28})\s*\)/g;
+            let bestMatch = '';
+            let m;
+
+            while ((m = regex.exec(fullText)) !== null) {
+                const namePart = m[1].trim();
+                const surnamePart = m[2].trim();
+
+                if (badSurnameWords.test(surnamePart)) continue;
+                if (badNameWords.test(namePart)) continue;
+                if (/\d/.test(namePart) || /\d/.test(surnamePart)) continue;
+
+                const candidate = `${namePart} (${surnamePart})`;
+                const afterText = fullText.slice(m.index + m[0].length, m.index + m[0].length + 18);
+
+                // If followed by S/O, W/O, D/O, or SO, this is 100% the exact Party Name (Surname)
+                if (/^\s*[-–]?\s*(S\/O|W\/O|D\/O|SO\b)/i.test(afterText)) {
+                    return candidate;
+                }
+                if (!bestMatch) bestMatch = candidate;
             }
 
-            // Fallback if parenthesis is missing/broken in a row
-            const cutIdx = orderedText.search(/\b(S\/O|W\/O|D\/O|SO\b|OWN\s+HOUSE|RENT\s+HOUSE|D\.?\s*NO|DR\.?\s*NO)/i);
-            let fallback = cutIdx > 2 ? orderedText.slice(0, cutIdx) : orderedText;
-            return fallback.replace(/[-–,:;]+$/g, '').trim().substring(0, 45);
+            return bestMatch;
         }
 
         async function extractFromPdf() {
@@ -634,9 +632,8 @@
                     for (let i = 0; i < anchors.length; i++) {
                         globalSno++;
                         const anc = anchors[i];
-                        // Row band: keep top tightly aligned to this row's start so previous row's address never leaks
-                        const yTop = (i === 0) ? (anc.y + 38) : Math.min(anc.y + 38, (anchors[i - 1].y + anc.y) / 2);
-                        const yBot = (i === anchors.length - 1) ? (anc.y - 65) : ((anc.y + anchors[i + 1].y) / 2);
+                        const yTop = (i === 0) ? (anc.y + 70) : ((anchors[i - 1].y + anc.y) / 2);
+                        const yBot = (i === anchors.length - 1) ? (anc.y - 80) : ((anc.y + anchors[i + 1].y) / 2);
                         const band = items.filter(it => it.y <= yTop && it.y > yBot);
 
                         let snoVal = globalSno;
@@ -656,7 +653,7 @@
                             accNo = acCandidates[0].str.replace(/[^\d]/g, '');
                         }
 
-                        // Strictly filter Party Address column only (between Party header and G1 header)
+                        // Strictly filter Party Address column only
                         const partyItems = band.filter(it =>
                             colX ? (it.x >= colX.partyMin && it.x < colX.partyMax) : (it.x > 80 && it.x < 210)
                         );
@@ -743,7 +740,7 @@
                         </td>
                         <td><input type="text" value="${r.maturedYear || ''}" placeholder="-" onchange="updatePdfRow(${idx}, 'maturedYear', this.value)" style="min-width:65px;"></td>
                         <td><input type="number" value="${r.accountNumber}" onchange="updatePdfRow(${idx}, 'accountNumber', this.value)" style="min-width:95px;"></td>
-                        <td><input type="text" value="${r.customerName}" onchange="updatePdfRow(${idx}, 'customerName', this.value)" style="min-width:185px;"></td>
+                        <td><input type="text" value="${r.customerName}" onchange="updatePdfRow(${idx}, 'customerName', this.value)" style="min-width:195px;"></td>
                         <td><input type="text" value="${r.vehicleNumber}" onchange="updatePdfRow(${idx}, 'vehicleNumber', this.value)" style="min-width:115px;"></td>
                         <td><input type="text" value="${r.ins}" onchange="updatePdfRow(${idx}, 'ins', this.value)" style="min-width:60px;"></td>
                         <td><input type="number" value="${r.amount}" onchange="updatePdfRow(${idx}, 'amount', this.value)" style="min-width:95px;"></td>
