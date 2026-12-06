@@ -513,13 +513,13 @@
             return set;
         }
 
-        // Extract exact "NAME (SURNAME)" from the top of Party Address cell
-        function extractPartyNameWithSurname(partyItems) {
-            if (!partyItems || !partyItems.length) return '';
+        // Bulletproof extractor: finds "NAME (SURNAME)" from the Party Address items
+        function extractNameFromItems(itemsList) {
+            if (!itemsList || !itemsList.length) return '';
 
-            // Group text items into visual lines by Y coordinate
+            // Group into visual lines by Y coordinate
             const lines = [];
-            partyItems.forEach(it => {
+            itemsList.forEach(it => {
                 let line = lines.find(l => Math.abs(l.y - it.y) <= 3.5);
                 if (!line) {
                     line = { y: it.y, items: [] };
@@ -529,38 +529,35 @@
             });
             lines.sort((a, b) => b.y - a.y);
 
-            // Top 5 lines of Party Address always contain "NAME (SURNAME)"
-            const topText = lines
-                .slice(0, 5)
+            const orderedText = lines
                 .map(l => l.items.sort((a, b) => a.x - b.x).map(i => i.str).join(' '))
                 .join(' ')
                 .replace(/\s+/g, ' ')
                 .trim();
 
-            // Cut off before OWN HOUSE / RENT HOUSE / D.NO so address never mixes in
-            const addrCut = topText.search(/\b(OWN\s+HOUSE|RENT\s+HOUSE|REN\s+HOUSE|D\.?\s*NO|DR\.?\s*NO|DO\.?\s*NO)/i);
-            const nameZone = (addrCut > 0 ? topText.slice(0, addrCut) : topText).trim();
+            // Cut off address section so door numbers/village brackets never get picked
+            const addrCut = orderedText.search(/\b(OWN\s+HOUSE|RENT\s+HOUSE|REN\s+HOUSE|D\.?\s*NO|DR\.?\s*NO|DO\.?\s*NO)/i);
+            const topZone = (addrCut > 0 ? orderedText.slice(0, addrCut) : orderedText).trim();
 
-            // Ignore only village/mandal/district bracket abbreviations
             const ignoreBrackets = /^(V|M|MD|DT|OR|AD|V\s*&\s*M|MD\s*&\s*DT|V\s*&\s*MD|AD\s*NO)$/i;
 
             // Match "NAME (SURNAME)"
             const regex = /([A-Z][A-Z\s\.]{1,40}?)\s*\(\s*([A-Z][A-Z\s\.]{2,30})\s*\)/g;
             let m;
-            while ((m = regex.exec(nameZone)) !== null) {
-                const firstPart = m[1].replace(/^[\s\-–:,]+|[\s\-–:,]+$/g, '').trim();
+            while ((m = regex.exec(topZone)) !== null) {
+                const namePart = m[1].replace(/^[\s\-–:,]+|[\s\-–:,]+$/g, '').trim();
                 const surnamePart = m[2].trim();
                 if (ignoreBrackets.test(surnamePart)) continue;
-                if (/\d/.test(firstPart) || /\d/.test(surnamePart)) continue;
-                return `${firstPart} (${surnamePart})`;
+                if (/\d/.test(namePart) || /\d/.test(surnamePart)) continue;
+                return `${namePart} (${surnamePart})`;
             }
 
-            // Fallback: if closing ")" was cut off in PDF, take text before S/O or W/O
-            const soCut = nameZone.search(/\b(S\/O|W\/O|D\/O|SO\b)/i);
-            const fallback = (soCut > 2 ? nameZone.slice(0, soCut) : nameZone)
-                .replace(/[\s\-–:,]+$/g, '')
-                .trim();
-            return fallback.substring(0, 45);
+            // Fallback: text before S/O or W/O
+            const soCut = topZone.search(/\b(S\/O|W\/O|D\/O|SO\b)/i);
+            if (soCut > 2) {
+                return topZone.slice(0, soCut).replace(/[\s\-–:,]+$/g, '').trim().substring(0, 45);
+            }
+            return '';
         }
 
         async function extractFromPdf() {
@@ -608,28 +605,12 @@
                             if (u.includes('DUE') && !u.includes('LIST') && !u.includes('PDR')) hdr.dueAmt = it.x;
                             if (u.includes('REMARK')) hdr.remark = it.x;
                         });
-
                         if (hdr.vehNo && hdr.dueAmt) {
-                            // A/C column ends right after A/C number (approx +32pt from A/C header)
-                            const acEnd = (hdr.ac || 28) + 34;
-                            // Party Address starts immediately after A/C column (never from centered header!)
-                            const partyStart = acEnd + 1;
-                            // G1 Address starts roughly halfway between Party & G1, or using symmetric width from centered Party header
-                            let partyEnd = (hdr.g1 || 220) - 25;
-                            if (hdr.party && hdr.party > partyStart + 10) {
-                                const symEnd = partyStart + 2 * (hdr.party - partyStart);
-                                if (symEnd > partyStart + 60 && symEnd < (hdr.g1 || 300) + 15) {
-                                    partyEnd = symEnd;
-                                }
-                            }
-
                             colX = {
-                                acMin: (hdr.ac || 25) - 12,
-                                acMax: acEnd,
-                                partyMin: partyStart,
-                                partyMax: partyEnd,
+                                acMin: (hdr.ac || 25) - 18,
+                                acMax: (hdr.ac || 25) + 45,
+                                g1X: hdr.g1 || null,
                                 vehMin: hdr.vehNo - 12,
-                                dateMin: (hdr.date || hdr.vehNo + 55) - 10,
                                 mandalMin: (hdr.mandal || hdr.vehNo + 85) - 10,
                                 penMin: (hdr.penIns || hdr.dueAmt - 95) - 12,
                                 instMin: (hdr.instAmt || hdr.dueAmt - 55) - 12,
@@ -647,7 +628,6 @@
                     });
                     anchors.sort((a, b) => b.y - a.y);
 
-                    // Find header Y to avoid capturing table headers in row 1
                     const headerItem = items.find(it => it.str.toUpperCase().includes('PARTY'));
                     const headerY = headerItem ? headerItem.y - 4 : 9999;
 
@@ -655,7 +635,6 @@
                         globalSno++;
                         const anc = anchors[i];
 
-                        // Dynamic row band: top boundary is either just below header or midpoint to previous anchor
                         const yTop = (i === 0)
                             ? Math.min(headerY, anc.y + 85)
                             : ((anchors[i - 1].y + anc.y) / 2);
@@ -673,20 +652,28 @@
                         }
 
                         let accNo = '';
+                        let acRightEdge = colX ? colX.acMax : 75;
                         const acCandidates = band.filter(it => {
-                            const inX = colX ? (it.x >= colX.acMin && it.x <= colX.acMax) : (it.x >= 18 && it.x <= 75);
+                            const inX = colX ? (it.x >= colX.acMin && it.x <= colX.acMax + 20) : (it.x >= 18 && it.x <= 95);
                             return inX && /^\d{5,7}[A-Z]?$/i.test(it.str);
                         });
                         if (acCandidates.length) {
                             acCandidates.sort((a, b) => Math.abs(a.y - anc.y) - Math.abs(b.y - anc.y));
                             accNo = acCandidates[0].str.replace(/[^\d]/g, '');
+                            acRightEdge = acCandidates[0].x + (acCandidates[0].w || 28);
                         }
 
-                        // Capture full Party Address column width (right after A/C No up to G1 start)
-                        const partyItems = band.filter(it =>
-                            colX ? (it.x >= colX.partyMin && it.x < colX.partyMax) : (it.x > 70 && it.x < 210)
-                        );
-                        const custName = extractPartyNameWithSurname(partyItems);
+                        // Party Address zone: strictly right after actual A/C Number, up to ~44% of distance to Veh.No (left of G1)
+                        const partyMin = acRightEdge + 2;
+                        const partyMax = partyMin + (anc.x - partyMin) * 0.44;
+                        let partyItems = band.filter(it => it.x >= partyMin && it.x < partyMax);
+                        let custName = extractNameFromItems(partyItems);
+
+                        // Safe fallback if partyMax was slightly narrow on a row
+                        if (!custName) {
+                            const widerItems = band.filter(it => it.x >= partyMin && it.x < partyMin + (anc.x - partyMin) * 0.55);
+                            custName = extractNameFromItems(widerItems);
+                        }
 
                         let type = 'REGULAR';
                         let maturedYear = '';
