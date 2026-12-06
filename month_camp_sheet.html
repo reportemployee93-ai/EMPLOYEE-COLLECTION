@@ -139,31 +139,38 @@
 
         .sheet-body {
             display: grid;
-            grid-template-columns: 1fr 205px;
+            grid-template-columns: 1fr 195px;
             gap: 14px;
             align-items: start;
         }
 
-        /* Left 4-Column Continuous Grid */
-        .days-grid {
+        /* Left 4 Vertical Columns (Top-to-Bottom Flow) */
+        .days-columns {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 10px 12px;
+            gap: 0 10px;
+            align-items: start;
+        }
+
+        .day-column {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            border-right: 1px solid #cbd5e1;
+            padding-right: 10px;
+        }
+        .day-column:last-child {
+            border-right: none;
+            padding-right: 0;
         }
 
         .day-card {
-            border-right: 1px solid #cbd5e1;
-            padding-right: 10px;
             cursor: pointer;
             transition: background 0.2s;
             border-radius: 4px;
         }
         .day-card:hover {
             background: #eff6ff;
-        }
-        .day-card:nth-child(4n) {
-            border-right: none;
-            padding-right: 0;
         }
         .day-card-date {
             background: #dbeafe;
@@ -173,7 +180,7 @@
             text-align: center;
             padding: 3px 4px;
             border-radius: 3px;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
         }
         .day-card.edited .day-card-date {
             background: #fef08a;
@@ -194,7 +201,7 @@
             font-size: 11.5px;
             font-weight: 800;
             color: #0f2c59;
-            padding: 3px 4px 2px 4px;
+            padding: 2.5px 4px 2px 4px;
             margin-top: 2px;
             border-top: 1px solid #0f2c59;
             border-bottom: 1px dashed #64748b;
@@ -214,7 +221,7 @@
             font-weight: 800;
             padding: 5px 6px;
             border-radius: 4px;
-            margin-bottom: 8px;
+            margin-bottom: 7px;
             letter-spacing: 0.4px;
             text-transform: uppercase;
         }
@@ -285,37 +292,48 @@
 
         @media (max-width: 760px) {
             .sheet-body { grid-template-columns: 1fr; }
-            .days-grid { grid-template-columns: repeat(2, 1fr); }
+            .days-columns { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+            .day-column:nth-child(2n) { border-right: none; padding-right: 0; }
             .summary-col { border-left: none; border-top: 2px solid #0f2c59; padding-left: 0; padding-top: 12px; }
         }
 
-        /* ================= SINGLE-PAGE A4 PORTRAIT PRINT STYLES ================= */
+        /* ================= STRICT SINGLE-PAGE A4 PORTRAIT PRINT STYLES ================= */
         @media print {
-            @page { margin: 7mm; size: A4 portrait; }
+            @page { margin: 6mm; size: A4 portrait; }
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+            html, body {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                height: auto !important;
+            }
             .circle, #topControlPanel, #loadingPanel, .edit-tip, .modal-overlay { display: none !important; }
-            .container { max-width: 100% !important; gap: 0 !important; }
+            .container { max-width: 100% !important; width: 100% !important; gap: 0 !important; }
             #campSheet {
                 display: block !important;
                 box-shadow: none !important;
                 border-radius: 0 !important;
                 padding: 0 !important;
                 margin: 0 !important;
+                width: 100% !important;
+                page-break-inside: avoid !important;
             }
-            .sheet-banner { font-size: 16px !important; padding: 6px 10px !important; margin-bottom: 6px !important; }
+            .sheet-banner { font-size: 16px !important; padding: 6px 10px !important; margin-bottom: 5px !important; }
             .sheet-subbar { font-size: 12px !important; margin-bottom: 8px !important; padding-bottom: 4px !important; }
-            .sheet-body { grid-template-columns: 1fr 175px !important; gap: 10px !important; }
-            .days-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 7px 9px !important; }
-            .day-card { padding-right: 8px !important; border-right: 1px solid #cbd5e1 !important; }
-            .day-card:nth-child(4n) { border-right: none !important; padding-right: 0 !important; }
+            .sheet-body { grid-template-columns: 1fr 165px !important; gap: 10px !important; }
+            .days-columns { grid-template-columns: repeat(4, 1fr) !important; gap: 0 8px !important; }
+            .day-column { gap: 6px !important; padding-right: 8px !important; border-right: 1px solid #cbd5e1 !important; }
+            .day-column:last-child { border-right: none !important; padding-right: 0 !important; }
+            .day-card { page-break-inside: avoid !important; }
             .day-card.edited .day-card-date { background: #dbeafe !important; color: #0f2c59 !important; }
-            .day-card-date { font-size: 10px !important; padding: 2px !important; margin-bottom: 2px !important; }
-            .day-line, .day-total { font-size: 10px !important; padding: 1px 2px !important; }
+            .day-card-date { font-size: 10px !important; padding: 2px 3px !important; margin-bottom: 2px !important; }
+            .day-line { font-size: 9.8px !important; padding: 1px 2px !important; line-height: 1.25 !important; }
+            .day-total { font-size: 9.8px !important; padding: 2px 2px 1.5px 2px !important; margin-top: 1.5px !important; line-height: 1.25 !important; }
             .summary-col { border-left: 2px solid #0f2c59 !important; border-top: none !important; padding-left: 10px !important; padding-top: 0 !important; }
             .summary-head { font-size: 10px !important; padding: 4px !important; margin-bottom: 5px !important; }
-            .summary-row { font-size: 10px !important; padding: 1.5px 2px !important; }
-            .simple-total-box { font-size: 15px !important; padding: 5px 2px !important; margin-top: 8px !important; }
+            .summary-row { font-size: 9.8px !important; padding: 1.5px 1px !important; line-height: 1.3 !important; }
+            .simple-total-box { font-size: 15px !important; padding: 5px 2px !important; margin-top: 7px !important; }
         }
     </style>
 </head>
@@ -393,8 +411,8 @@
             </div>
 
             <div class="sheet-body">
-                <!-- Left 4-Column Continuous Grid -->
-                <div class="days-grid" id="daysGrid"></div>
+                <!-- Left 4 Vertical Columns (Top-to-Bottom Flow) -->
+                <div class="days-columns" id="daysColumns"></div>
 
                 <!-- Right Date-Wise Summary -->
                 <div class="summary-col">
@@ -469,7 +487,6 @@
             window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
         }
 
-        // Default From/To dates based on current month
         function setDefaultMonthDates(ym) {
             const now = new Date();
             const year = ym ? parseInt(ym.split('-')[0], 10) : now.getFullYear();
@@ -615,7 +632,6 @@
                 const d = String(cur.getDate()).padStart(2, '0');
                 const iso = `${y}-${m}-${d}`;
 
-                // Skip holidays without leaving any gap
                 if (!holidaysSet.has(iso)) {
                     campDays.push({
                         date: iso,
@@ -649,25 +665,43 @@
         }
 
         function renderCampSheet() {
-            const grid = document.getElementById('daysGrid');
+            const colsContainer = document.getElementById('daysColumns');
             const sumList = document.getElementById('summaryList');
-            let gridHtml = '';
             let sumHtml = '';
             let grandTotal = 0;
 
+            // Split into 4 vertical columns (top-to-bottom order: 6, 7, 8, 9...)
+            const numCols = 4;
+            const perCol = Math.ceil(campDays.length / numCols);
+            let colsHtml = '';
+
+            for (let c = 0; c < numCols; c++) {
+                const start = c * perCol;
+                const end = Math.min(start + perCol, campDays.length);
+                let colCardsHtml = '';
+
+                for (let idx = start; idx < end; idx++) {
+                    const item = campDays[idx];
+                    const dayTotal = (parseFloat(item.da) || 0) + (parseFloat(item.ta) || 0);
+                    const dSlash = formatDateSlash(item.date);
+
+                    colCardsHtml += `
+                        <div class="day-card ${item.edited ? 'edited' : ''}" onclick="openEditModal(${idx})" title="Click to edit DA/TA">
+                            <div class="day-card-date">${dSlash}</div>
+                            <div class="day-line"><span>DA</span><span>₹${formatINR(item.da)}</span></div>
+                            <div class="day-line"><span>TA</span><span>₹${formatINR(item.ta)}</span></div>
+                            <div class="day-total"><span>TOTAL</span><span>₹${formatINR(dayTotal)}</span></div>
+                        </div>
+                    `;
+                }
+                colsHtml += `<div class="day-column">${colCardsHtml}</div>`;
+            }
+
+            // Right Date-Wise Summary
             campDays.forEach((item, idx) => {
                 const dayTotal = (parseFloat(item.da) || 0) + (parseFloat(item.ta) || 0);
                 grandTotal += dayTotal;
                 const dSlash = formatDateSlash(item.date);
-
-                gridHtml += `
-                    <div class="day-card ${item.edited ? 'edited' : ''}" onclick="openEditModal(${idx})" title="Click to edit DA/TA">
-                        <div class="day-card-date">${dSlash}</div>
-                        <div class="day-line"><span>DA</span><span>₹${formatINR(item.da)}</span></div>
-                        <div class="day-line"><span>TA</span><span>₹${formatINR(item.ta)}</span></div>
-                        <div class="day-total"><span>TOTAL</span><span>₹${formatINR(dayTotal)}</span></div>
-                    </div>
-                `;
 
                 sumHtml += `
                     <div class="summary-row" onclick="openEditModal(${idx})" title="Click to edit DA/TA">
@@ -678,7 +712,7 @@
                 `;
             });
 
-            grid.innerHTML = gridHtml;
+            colsContainer.innerHTML = colsHtml;
             sumList.innerHTML = sumHtml;
             document.getElementById('simpleTotalBox').innerText = `${formatINR(grandTotal)}/-`;
         }
