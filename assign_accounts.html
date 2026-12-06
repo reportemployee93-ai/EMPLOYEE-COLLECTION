@@ -3,98 +3,147 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Employee Portal - Assign Accounts</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Assign Accounts - Sri Vishnu Priya</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <!-- FIREBASE DIRECT SCRIPTS -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 
+    <!-- PDF.JS FOR SOFTWARE PDF EXTRACTION -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
-        body {
-            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
-            min-height: 100vh; color: white;
-            display: flex; flex-direction: column; align-items: center; padding: 20px 15px;
-        }
+        body { background: linear-gradient(135deg, #0f2027, #203a43, #2c5364); min-height: 100vh; color: white; display: flex; flex-direction: column; align-items: center; padding: 25px 15px; }
+        
         .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
-        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
-        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+        .circle1 { width: 300px; height: 300px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 400px; height: 400px; bottom: -100px; right: -50px; opacity: 0.3; }
 
-        .container { position: relative; z-index: 1; width: 100%; max-width: 820px; }
-        .glass-panel {
-            background: rgba(255, 255, 255, 0.06);
-            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            padding: 24px 20px; border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        .container { position: relative; z-index: 1; width: 100%; max-width: 1120px; display: flex; flex-direction: column; gap: 22px; }
+        .glass-panel { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); padding: 24px 22px; border-radius: 16px; box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2); }
+        
+        .header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 14px; }
+        .header-left { display: flex; align-items: center; }
+        .back-btn { color: #00d2ff; font-size: 20px; text-decoration: none; margin-right: 15px; transition: 0.3s; }
+        .back-btn:hover { transform: translateX(-5px); }
+        .header h2 { font-size: 20px; font-weight: 600; }
+
+        /* OLD / NEW Mode Switcher */
+        .mode-switcher {
+            display: flex;
+            background: rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            padding: 4px;
+            gap: 6px;
+        }
+        .mode-btn {
+            padding: 8px 18px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.25s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .mode-btn.active {
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(0, 210, 255, 0.3);
         }
 
-        .page-header {
-            display: flex; align-items: center; justify-content: space-between;
-            margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
-        }
-        .page-header-left { display: flex; align-items: center; }
-        .back-icon { font-size: 20px; color: #00d2ff; cursor: pointer; margin-right: 14px; transition: 0.3s; }
-        .back-icon:hover { transform: translateX(-4px); }
-        .page-header h3 { font-size: 18px; font-weight: 600; }
-
-        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 14px; }
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 15px; }
         .input-group { display: flex; flex-direction: column; gap: 6px; }
-        .input-group label { font-size: 11.5px; color: rgba(255,255,255,0.75); font-weight: 500; text-transform: uppercase; }
+        .input-group label { font-size: 12px; color: rgba(255,255,255,0.75); font-weight: 500; text-transform: uppercase; }
+        
         .input-group input, .input-group select {
-            width: 100%; padding: 11px 13px;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 9px; color: #fff; outline: none; font-size: 14px;
+            width: 100%; padding: 10px 12px; background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px;
+            color: #fff; outline: none; font-size: 14px;
         }
+        .input-group input:focus, .input-group select:focus { border-color: #00d2ff; box-shadow: 0 0 10px rgba(0,210,255,0.2); }
         .input-group select {
-            cursor: pointer; appearance: none;
+            cursor: pointer; appearance: none; -webkit-appearance: none;
             background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
             background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
         }
         .input-group select option { background: #1f363d; color: white; }
-        .input-group input:focus, .input-group select:focus { border-color: #00d2ff; }
 
-        .btn-primary {
-            width: 100%; padding: 13px;
+        #maturedYearDiv { display: none; }
+
+        /* PDF Upload Box */
+        .pdf-upload-box {
+            border: 2px dashed rgba(0, 210, 255, 0.45);
+            background: rgba(0, 210, 255, 0.06);
+            border-radius: 12px;
+            padding: 18px;
+            text-align: center;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: 0.25s;
+        }
+        .pdf-upload-box:hover { background: rgba(0, 210, 255, 0.12); border-color: #00d2ff; }
+        .pdf-upload-box i { font-size: 28px; color: #00d2ff; margin-bottom: 6px; }
+        .pdf-upload-box p { font-size: 13.5px; color: #fff; font-weight: 500; }
+        .pdf-upload-box span { font-size: 11.5px; color: rgba(255,255,255,0.65); }
+
+        .generate-btn {
+            width: 100%; padding: 12px;
             background: linear-gradient(135deg, #00d2ff, #3a7bd5);
-            border: none; border-radius: 10px; color: #fff;
-            font-size: 15px; font-weight: 600; cursor: pointer;
-            transition: 0.3s; box-shadow: 0 5px 15px rgba(0, 210, 255, 0.25);
+            border: none; border-radius: 8px; color: #fff;
+            font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.3s; margin-top: 6px;
         }
-        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 210, 255, 0.35); }
-        .btn-save {
+        .generate-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0, 210, 255, 0.3); }
+        .generate-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
+
+        .summary-strip {
+            display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+        }
+        .sum-pill {
+            background: rgba(0, 210, 255, 0.12);
+            border: 1px solid rgba(0, 210, 255, 0.3);
+            padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #00d2ff;
+        }
+        .sum-pill.matured { background: rgba(246, 211, 101, 0.12); border-color: rgba(246, 211, 101, 0.35); color: #f6d365; }
+        .sum-pill.skipped { background: rgba(255, 107, 107, 0.12); border-color: rgba(255, 107, 107, 0.35); color: #ff6b6b; }
+
+        .table-container { overflow-x: auto; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+        th, td { padding: 10px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+        th { font-size: 11.5px; color: rgba(255,255,255,0.75); text-transform: uppercase; background: rgba(255, 255, 255, 0.06); }
+        td { font-size: 13px; }
+        
+        td input, td select {
+            width: 100%; padding: 7px 9px; background: rgba(0,0,0,0.25);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; color: #fff; font-size: 12.5px;
+        }
+        td select option { background: #1f363d; color: #fff; }
+        td input[readonly] { background: transparent; border: none; font-weight: bold; width: 55px; padding: 0; }
+        td input:focus, td select:focus { outline: none; border-color: #00d2ff; }
+
+        .del-row-btn {
+            background: rgba(255, 107, 107, 0.2); color: #ff6b6b; border: 1px solid rgba(255, 107, 107, 0.4);
+            padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;
+        }
+        .del-row-btn:hover { background: #ff6b6b; color: #fff; }
+
+        .save-all-btn {
+            width: 100%; padding: 14px; margin-top: 20px;
             background: linear-gradient(135deg, #2ed573, #27ae60);
-            box-shadow: 0 5px 15px rgba(46, 213, 115, 0.25);
-            margin-top: 16px;
+            border: none; border-radius: 10px; color: #fff;
+            font-size: 15.5px; font-weight: 600; cursor: pointer; transition: 0.3s;
+            box-shadow: 0 10px 20px rgba(46, 213, 115, 0.2);
         }
-        .btn-save:hover { box-shadow: 0 8px 20px rgba(46, 213, 115, 0.4); }
-
-        .table-container { overflow-x: auto; background: rgba(0,0,0,0.18); border-radius: 12px; margin-top: 18px; }
-        table { width: 100%; border-collapse: collapse; text-align: left; }
-        th, td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; }
-        th { font-size: 11px; color: rgba(255,255,255,0.75); text-transform: uppercase; background: rgba(255,255,255,0.08); }
-        td input {
-            width: 100%; min-width: 100px; padding: 8px 10px;
-            background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.2);
-            border-radius: 6px; color: #fff; font-size: 13.5px; outline: none;
-        }
-        td input[readonly] { background: transparent; border: none; font-weight: 600; min-width: 50px; padding: 0; }
-        td input:focus { border-color: #00d2ff; background: rgba(0,210,255,0.06); }
-
-        /* No Permission State */
-        .no-perm-box {
-            text-align: center; padding: 38px 18px;
-            background: rgba(255, 107, 107, 0.08);
-            border: 1px solid rgba(255, 107, 107, 0.3);
-            border-radius: 14px;
-        }
-        .no-perm-box i { font-size: 42px; color: #ff6b6b; margin-bottom: 14px; }
-        .no-perm-box h4 { font-size: 17px; color: #ff6b6b; margin-bottom: 6px; font-weight: 600; }
-        .no-perm-box p { font-size: 13px; color: rgba(255,255,255,0.75); }
-
-        .loading-box { text-align: center; padding: 40px 10px; color: rgba(255,255,255,0.7); font-size: 14px; }
+        .save-all-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(46, 213, 115, 0.4); }
+        .save-all-btn:disabled { background: #555; cursor: not-allowed; transform: none; box-shadow: none; }
     </style>
 </head>
 <body>
@@ -102,85 +151,172 @@
     <div class="circle circle2"></div>
 
     <div class="container">
-        <div class="glass-panel" id="loadingPanel">
-            <div class="loading-box"><i class="fas fa-spinner fa-spin"></i> Checking Permission...</div>
-        </div>
-
-        <div class="glass-panel" id="mainPanel" style="display:none;">
-            <div class="page-header">
-                <div class="page-header-left">
-                    <i class="fas fa-arrow-left back-icon" onclick="navTo('dashboard.html')"></i>
-                    <h3>Assign Accounts</h3>
+        
+        <div class="glass-panel">
+            <div class="header">
+                <div class="header-left">
+                    <a href="dashboard.html" class="back-btn"><i class="fas fa-arrow-left"></i></a>
+                    <h2>Assign Accounts</h2>
                 </div>
-            </div>
 
-            <!-- NO PERMISSION MESSAGE (Shown when Admin turns OFF) -->
-            <div id="noPermBox" class="no-perm-box" style="display:none;">
-                <i class="fas fa-lock"></i>
-                <h4>No Permission</h4>
-                <p>This option is currently disabled by Admin. Please contact your Admin for access.</p>
-            </div>
-
-            <!-- ASSIGN ACCOUNTS FORM (Shown when Enabled) -->
-            <div id="assignFormWrap" style="display:none;">
-                <form id="empAssignForm">
-                    <div class="form-row">
-                        <div class="input-group">
-                            <label>Date</label>
-                            <input type="date" id="empAssignDate" required>
-                        </div>
-                        <div class="input-group">
-                            <label>Account Type</label>
-                            <select id="empAccType" required onchange="toggleEmpMaturedYear()">
-                                <option value="REGULAR">REGULAR</option>
-                                <option value="MATURED">MATURED</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="input-group" id="empMaturedYearDiv" style="display:none;">
-                            <label>Matured Year</label>
-                            <select id="empMaturedYear"></select>
-                        </div>
-                        <div class="input-group">
-                            <label>INS (Value)</label>
-                            <input type="text" id="empInsValue" placeholder="Ex: 5" required>
-                        </div>
-                        <div class="input-group">
-                            <label>Count</label>
-                            <input type="number" id="empCountValue" placeholder="Ex: 7" required min="1" max="100">
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn-primary" style="margin-top:8px;">
-                        Generate Fields <i class="fas fa-list-ol"></i>
+                <!-- OLD / NEW TOGGLE -->
+                <div class="mode-switcher">
+                    <button type="button" class="mode-btn active" id="btnModeOld" onclick="switchMode('OLD')">
+                        <i class="fas fa-keyboard"></i> OLD (Manual)
                     </button>
-                </form>
-
-                <div id="empTablePanel" style="display:none;">
-                    <div class="table-container">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>S.No</th>
-                                    <th>A/C No</th>
-                                    <th>INS</th>
-                                    <th>Amount (Rs.)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="empGeneratedRows"></tbody>
-                        </table>
-                    </div>
-                    <button id="empSaveAllBtn" class="btn-primary btn-save" onclick="saveEmpAccounts()">
-                        Save Accounts <i class="fas fa-save"></i>
+                    <button type="button" class="mode-btn" id="btnModeNew" onclick="switchMode('NEW')">
+                        <i class="fas fa-file-pdf"></i> NEW (PDF Upload)
                     </button>
                 </div>
             </div>
+            
+            <!-- COMMON FIELDS: DATE, BRANCH, EXECUTIVE -->
+            <div class="form-row">
+                <div class="input-group">
+                    <label>Date</label>
+                    <input type="date" id="assignDate" required>
+                </div>
+                <div class="input-group">
+                    <label>Select Branch</label>
+                    <select id="branchSelect" required>
+                        <option value="">Loading Branches...</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Select Executive</label>
+                    <select id="execSelect" required>
+                        <option value="">Select Branch First...</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- ================= OLD MODE FORM (MANUAL) ================= -->
+            <form id="oldConfigForm">
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Account Type</label>
+                        <select id="accType" required onchange="toggleMaturedYear()">
+                            <option value="REGULAR">REGULAR</option>
+                            <option value="MATURED">MATURED</option>
+                        </select>
+                    </div>
+                    <div class="input-group" id="maturedYearDiv">
+                        <label>Matured Year</label>
+                        <select id="maturedYear"></select>
+                    </div>
+                    <div class="input-group">
+                        <label>INS (Value)</label>
+                        <input type="text" id="insValue" placeholder="Ex: 5" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Count (Accounts)</label>
+                        <input type="number" id="countValue" placeholder="Ex: 7" required min="1" max="100">
+                    </div>
+                </div>
+                <button type="submit" class="generate-btn">Generate Fields <i class="fas fa-list-ol"></i></button>
+            </form>
+
+            <!-- ================= NEW MODE FORM (PDF UPLOAD) ================= -->
+            <div id="newPdfForm" style="display:none;">
+                <div class="pdf-upload-box" onclick="document.getElementById('pdfFileInput').click()">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <p id="pdfFileNameLabel">Click to Upload Due List PDF</p>
+                    <span>Software-generated Due List PDFs supported (Auto detects Regular/Matured, INS, Name, Vehicle No & Due Amount)</span>
+                    <input type="file" id="pdfFileInput" accept="application/pdf" style="display:none;" onchange="handleFileSelected()">
+                </div>
+
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Skip Serial Numbers (Optional - Comma Separated)</label>
+                        <input type="text" id="skipSerialInput" placeholder="Ex: 2, 6, 12, 32" autocomplete="off">
+                    </div>
+                </div>
+
+                <button type="button" class="generate-btn" id="extractPdfBtn" onclick="extractFromPdf()">
+                    <i class="fas fa-magic"></i> Extract Accounts from PDF
+                </button>
+            </div>
         </div>
+
+        <!-- ================= OLD MODE PREVIEW TABLE ================= -->
+        <div class="glass-panel" id="oldTablePanel" style="display:none;">
+            <div class="header" style="border:none; margin-bottom:0;">
+                <h2>Enter Account Details (OLD Mode)</h2>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>S.No</th>
+                            <th>Type</th>
+                            <th>A/C Number</th>
+                            <th>INS</th>
+                            <th>Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="generatedRows"></tbody>
+                </table>
+            </div>
+            <button id="saveOldBtn" class="save-all-btn" onclick="saveOldAccounts()">Save All Accounts <i class="fas fa-save"></i></button>
+        </div>
+
+        <!-- ================= NEW MODE PDF PREVIEW TABLE ================= -->
+        <div class="glass-panel" id="newTablePanel" style="display:none;">
+            <div class="header" style="border:none; margin-bottom:10px;">
+                <h2>Extracted Accounts Preview (Editable)</h2>
+            </div>
+            <div class="summary-strip" id="pdfSummaryStrip"></div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>PDF S.No</th>
+                            <th>Type</th>
+                            <th>Mat. Year</th>
+                            <th>A/C Number</th>
+                            <th>Customer Name</th>
+                            <th>Vehicle No</th>
+                            <th>INS</th>
+                            <th>Pending Amt (₹)</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pdfPreviewRows"></tbody>
+                </table>
+            </div>
+            <button id="saveNewBtn" class="save-all-btn" onclick="savePdfAccounts()">Save Extracted Accounts <i class="fas fa-save"></i></button>
+        </div>
+
     </div>
 
     <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        document.getElementById('assignDate').valueAsDate = new Date();
+
+        const currentYear = new Date().getFullYear();
+        const maturedYearSelect = document.getElementById('maturedYear');
+        for (let y = currentYear; y >= currentYear - 15; y--) {
+            maturedYearSelect.innerHTML += `<option value="${y}">${y}</option>`;
+        }
+
+        function toggleMaturedYear() {
+            const type = document.getElementById('accType').value;
+            document.getElementById('maturedYearDiv').style.display = (type === 'MATURED') ? 'flex' : 'none';
+        }
+
+        let activeMode = 'OLD';
+        function switchMode(mode) {
+            activeMode = mode;
+            document.getElementById('btnModeOld').classList.toggle('active', mode === 'OLD');
+            document.getElementById('btnModeNew').classList.toggle('active', mode === 'NEW');
+            document.getElementById('oldConfigForm').style.display = (mode === 'OLD') ? 'block' : 'none';
+            document.getElementById('newPdfForm').style.display = (mode === 'NEW') ? 'block' : 'none';
+            document.getElementById('oldTablePanel').style.display = 'none';
+            document.getElementById('newTablePanel').style.display = 'none';
+        }
+
+        // ================= FIREBASE SETUP =================
         const firebaseConfig = {
             apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
             authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
@@ -193,200 +329,431 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
-        const today = new Date().toISOString().split('T')[0];
-        document.getElementById('empAssignDate').value = today;
-
-        const currentYear = new Date().getFullYear();
-        const matYearSelect = document.getElementById('empMaturedYear');
-        for (let y = currentYear; y >= currentYear - 15; y--) {
-            matYearSelect.innerHTML += `<option value="${y}">${y}</option>`;
-        }
-
-        function toggleEmpMaturedYear() {
-            const t = document.getElementById('empAccType').value;
-            document.getElementById('empMaturedYearDiv').style.display = (t === 'MATURED') ? 'flex' : 'none';
-        }
-
-        let currentSession = null;
-        let geoWatchId = null;
-        let geoTimerId = null;
-        let lastSavedCoords = null;
-
-        function safeKey(str) {
-            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
-        }
-
-        function getSid() {
-            return new URLSearchParams(window.location.search).get('sid');
-        }
-
-        function navTo(page) {
-            const sid = getSid();
-            window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
-        }
-
-        // ================= AUTO LOCATION TRACKING (KM & MINUTES) =================
-        function getDistanceKm(lat1, lon1, lat2, lon2) {
-            const R = 6371;
-            const dLat = (lat2 - lat1) * Math.PI / 180;
-            const dLon = (lon2 - lon1) * Math.PI / 180;
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-        }
-
-        function pushLocation(session, lat, lng, accuracy, reason, note) {
-            const now = new Date();
-            const todayStr = new Date().toISOString().split('T')[0];
-            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-            const payload = {
-                branch: session.branch,
-                executive: session.executive,
-                lat: Number(lat.toFixed(6)),
-                lng: Number(lng.toFixed(6)),
-                accuracy: Math.round(accuracy || 0),
-                reason: reason,
-                note: note || '',
-                date: todayStr,
-                time: timeStr,
-                timestamp: firebase.database.ServerValue.TIMESTAMP
-            };
-            const basePath = `employee_locations/${safeKey(session.branch)}/${safeKey(session.executive)}`;
-            lastSavedCoords = { lat, lng };
-            db.ref(`${basePath}/latest`).set(payload);
-            db.ref(`${basePath}/history/${todayStr}`).push(payload);
-        }
-
-        function startAutoTracking(session) {
-            if (!navigator.geolocation || !session) return;
-            const mode = (session.trackMode || 'KM').toUpperCase();
-            const val = parseFloat(session.trackValue) || (mode === 'MINUTES' ? 5 : 1);
-
-            if (mode === 'KM') {
-                geoWatchId = navigator.geolocation.watchPosition(
-                    (pos) => {
-                        const { latitude, longitude, accuracy } = pos.coords;
-                        if (!lastSavedCoords) { lastSavedCoords = { lat: latitude, lng: longitude }; return; }
-                        const dist = getDistanceKm(lastSavedCoords.lat, lastSavedCoords.lng, latitude, longitude);
-                        if (dist >= val) pushLocation(session, latitude, longitude, accuracy, 'AUTO_KM', `Moved ${dist.toFixed(2)} KM`);
-                    },
-                    () => {},
-                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-                );
-            } else if (mode === 'MINUTES') {
-                geoTimerId = setInterval(() => {
-                    navigator.geolocation.getCurrentPosition(
-                        (pos) => pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'AUTO_MINUTES', `Every ${val} min`),
-                        () => {},
-                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
-                    );
-                }, Math.max(1, val) * 60 * 1000);
+        db.ref('branches').on('value', (snapshot) => {
+            const branchSelect = document.getElementById('branchSelect');
+            branchSelect.innerHTML = '<option value="">-- Select Branch --</option>'; 
+            const data = snapshot.val();
+            if (data) {
+                for (let key in data) branchSelect.innerHTML += `<option value="${data[key].branchName}">${data[key].branchName}</option>`;
             }
-        }
+        });
 
-        // ================= VERIFY SESSION & ADMIN PERMISSION =================
-        const sid = getSid();
-        if (!sid) {
-            window.location.href = 'index.html';
-        } else {
-            Promise.all([
-                db.ref('active_sessions/' + sid).once('value'),
-                db.ref('app_settings/employee_assign_accounts').once('value')
-            ]).then(([sessionSnap, permSnap]) => {
-                const session = sessionSnap.val();
-                if (!session || !session.executive || !session.branch) {
-                    alert("Session expired. Please login again.");
-                    window.location.href = 'index.html';
-                    return;
+        document.getElementById('branchSelect').addEventListener('change', function() {
+            const selectedBranch = this.value;
+            const execSelect = document.getElementById('execSelect');
+            execSelect.innerHTML = '<option value="">Loading...</option>';
+            db.ref('executives').once('value').then((snapshot) => {
+                execSelect.innerHTML = '<option value="">-- Select Executive --</option>';
+                const data = snapshot.val();
+                let found = false;
+                if (data) {
+                    for (let key in data) {
+                        if (data[key].branch === selectedBranch) {
+                            execSelect.innerHTML += `<option value="${data[key].name}">${data[key].name}</option>`;
+                            found = true;
+                        }
+                    }
                 }
-                currentSession = session;
-                startAutoTracking(session);
-
-                document.getElementById('loadingPanel').style.display = 'none';
-                document.getElementById('mainPanel').style.display = 'block';
-
-                // Default is enabled unless Admin explicitly sets it to false
-                const isAllowed = permSnap.val() !== false;
-                if (isAllowed) {
-                    document.getElementById('assignFormWrap').style.display = 'block';
-                    document.getElementById('noPermBox').style.display = 'none';
-                } else {
-                    document.getElementById('assignFormWrap').style.display = 'none';
-                    document.getElementById('noPermBox').style.display = 'block';
-                }
-            }).catch(() => {
-                window.location.href = 'index.html';
+                if (!found) execSelect.innerHTML = '<option value="">No Executives found</option>';
             });
-        }
+        });
 
-        // Generate Fields
-        document.getElementById("empAssignForm").addEventListener("submit", function(e) {
+        // ================= OLD MODE LOGIC =================
+        document.getElementById("oldConfigForm").addEventListener("submit", function(e) {
             e.preventDefault();
-            const count = parseInt(document.getElementById('empCountValue').value, 10);
-            const insValue = document.getElementById('empInsValue').value;
-            document.getElementById('empTablePanel').style.display = 'block';
-            const tbody = document.getElementById('empGeneratedRows');
-            tbody.innerHTML = '';
+            const branch = document.getElementById('branchSelect').value;
+            const exec = document.getElementById('execSelect').value;
+            if (!branch || !exec) return alert("Please select Branch and Executive!");
+
+            const count = parseInt(document.getElementById('countValue').value, 10);
+            const type = document.getElementById('accType').value;
+            const maturedYear = type === 'MATURED' ? document.getElementById('maturedYear').value : '-';
+            const insValue = document.getElementById('insValue').value;
+
+            document.getElementById('oldTablePanel').style.display = 'block';
+            const tbody = document.getElementById('generatedRows');
+            tbody.innerHTML = ''; 
+
+            let displayType = type === 'MATURED' ? `MATURED (${maturedYear})` : 'REGULAR';
+
             for (let i = 1; i <= count; i++) {
                 tbody.innerHTML += `
                     <tr>
                         <td>${i}</td>
-                        <td><input type="number" id="empAccNo_${i}" placeholder="A/C No" autocomplete="off"></td>
+                        <td style="color:#00d2ff; font-weight:500; font-size:12px;">${displayType}</td>
+                        <td><input type="number" id="accNo_${i}" placeholder="Enter A/C No" autocomplete="off"></td>
                         <td><input type="text" value="${insValue}" readonly tabindex="-1"></td>
-                        <td><input type="number" id="empAmt_${i}" placeholder="Rs."></td>
-                    </tr>`;
+                        <td><input type="number" id="amt_${i}" placeholder="₹ Amount"></td>
+                    </tr>
+                `;
             }
+            document.getElementById('oldTablePanel').scrollIntoView({ behavior: 'smooth' });
         });
 
-        // Save Accounts
-        async function saveEmpAccounts() {
-            if (!currentSession) return;
-            const saveBtn = document.getElementById('empSaveAllBtn');
-            const count = parseInt(document.getElementById('empCountValue').value, 10);
-            const assignDate = document.getElementById('empAssignDate').value;
-            const type = document.getElementById('empAccType').value;
-            const maturedYear = type === 'MATURED' ? document.getElementById('empMaturedYear').value : null;
-            const insValue = document.getElementById('empInsValue').value;
+        async function saveOldAccounts() {
+            const saveBtn = document.getElementById('saveOldBtn');
+            const count = parseInt(document.getElementById('countValue').value, 10);
+            const assignDate = document.getElementById('assignDate').value;
+            const branch = document.getElementById('branchSelect').value;
+            const executive = document.getElementById('execSelect').value;
+            const type = document.getElementById('accType').value;
+            const maturedYear = type === 'MATURED' ? document.getElementById('maturedYear').value : null;
+            const insValue = document.getElementById('insValue').value;
+
+            if (!assignDate || !branch || !executive) return alert("Please select Date, Branch, and Executive!");
 
             let accountsToSave = [];
             for (let i = 1; i <= count; i++) {
-                const accNo = document.getElementById(`empAccNo_${i}`).value.trim();
-                const amt = document.getElementById(`empAmt_${i}`).value.trim();
+                const accNo = document.getElementById(`accNo_${i}`).value.trim();
+                const amt = document.getElementById(`amt_${i}`).value.trim();
                 if (accNo !== "" && amt !== "") {
                     accountsToSave.push({
+                        date: assignDate, branch, executive, type, maturedYear,
+                        ins: insValue, accountNumber: accNo, amount: amt,
+                        status: "Pending", timestamp: firebase.database.ServerValue.TIMESTAMP
+                    });
+                }
+            }
+            if (!accountsToSave.length) return alert("Please fill at least one Account Number and Amount!");
+
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving All...';
+            saveBtn.disabled = true;
+            try {
+                for (let acc of accountsToSave) await db.ref('assigned_accounts').push(acc);
+                alert(`${accountsToSave.length} Accounts Saved Successfully!`);
+                document.getElementById('oldTablePanel').style.display = 'none';
+                document.getElementById('oldConfigForm').reset();
+                toggleMaturedYear();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (err) {
+                alert("Error saving accounts: " + err.message);
+            } finally {
+                saveBtn.innerHTML = 'Save All Accounts <i class="fas fa-save"></i>';
+                saveBtn.disabled = false;
+            }
+        }
+
+        // ================= NEW MODE: PDF EXTRACTION LOGIC =================
+        let extractedRows = [];
+
+        function handleFileSelected() {
+            const file = document.getElementById('pdfFileInput').files[0];
+            document.getElementById('pdfFileNameLabel').innerText = file
+                ? `Selected: ${file.name}`
+                : 'Click to Upload Due List PDF';
+        }
+
+        // INS Rule: 3.2-4.1 => 4, 4.2-5.1 => 5, ..., 10+ => "10+"
+        function calculateMappedIns(rawPenIns) {
+            const val = parseFloat(rawPenIns);
+            if (isNaN(val)) return String(rawPenIns || '');
+            if (val >= 10) return '10+';
+            const mapped = Math.max(1, Math.floor(val + 0.8));
+            return mapped >= 10 ? '10+' : String(mapped);
+        }
+
+        function parseSkipSerials(inputStr) {
+            const set = new Set();
+            String(inputStr || '').split(/[,\s]+/).forEach(tok => {
+                const n = parseInt(tok.trim(), 10);
+                if (!isNaN(n) && n > 0) set.add(n);
+            });
+            return set;
+        }
+
+        function cleanCustomerName(rawLines) {
+            const joined = rawLines.join(' ').replace(/\s+/g, ' ').trim();
+            // Extract name before S/O, W/O, D/O, OWN HOUSE, RENT HOUSE, D.NO
+            const cutIdx = joined.search(/\b(S\/O|W\/O|D\/O|SO\b|OWN\s+HOUSE|RENT\s+HOUSE|D\.?\s*NO|DR\.?\s*NO)/i);
+            let name = cutIdx > 2 ? joined.slice(0, cutIdx) : joined;
+            name = name.replace(/[-–,:;]+$/g, '').trim();
+            return name.substring(0, 45);
+        }
+
+        async function extractFromPdf() {
+            const branch = document.getElementById('branchSelect').value;
+            const exec = document.getElementById('execSelect').value;
+            const file = document.getElementById('pdfFileInput').files[0];
+
+            if (!branch || !exec) return alert("Please select Branch and Executive first!");
+            if (!file) return alert("Please upload a Due List PDF file!");
+
+            const btn = document.getElementById('extractPdfBtn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading PDF...';
+            btn.disabled = true;
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const skipSet = parseSkipSerials(document.getElementById('skipSerialInput').value);
+
+                let allParsed = [];
+                let globalSno = 0;
+
+                // Track column X-positions across pages (detected from header on page 1)
+                let colX = null;
+
+                for (let p = 1; p <= pdf.numPages; p++) {
+                    const page = await pdf.getPage(p);
+                    const viewport = page.getViewport({ scale: 1.0 });
+                    const content = await page.getTextContent();
+
+                    const items = content.items
+                        .map(it => ({
+                            str: (it.str || '').trim(),
+                            x: it.transform[4],
+                            y: it.transform[5]
+                        }))
+                        .filter(it => it.str.length > 0);
+
+                    // Detect column X positions from header row on first page (or any page with headers)
+                    if (!colX) {
+                        const hdr = {};
+                        items.forEach(it => {
+                            const u = it.str.toUpperCase();
+                            if (u.includes('A/C')) hdr.ac = it.x;
+                            if (u.includes('PARTY')) hdr.party = it.x;
+                            if (u.includes('G1')) hdr.g1 = it.x;
+                            if (u.includes('VEH.NO') || u === 'VEHNO') hdr.vehNo = it.x;
+                            if (u === 'DATE') hdr.date = it.x;
+                            if (u === 'MANDAL') hdr.mandal = it.x;
+                            if (u === 'PEN' || u.includes('PEN INS')) hdr.penIns = it.x;
+                            if (u.includes('INST') && !u.includes('P.I')) hdr.instAmt = it.x;
+                            if (u.includes('DUE') && !u.includes('LIST') && !u.includes('PDR')) hdr.dueAmt = it.x;
+                            if (u.includes('REMARK')) hdr.remark = it.x;
+                        });
+                        if (hdr.vehNo && hdr.dueAmt) {
+                            colX = {
+                                acMin: (hdr.ac || 25) - 18,
+                                acMax: (hdr.party || (hdr.ac + 45)) - 5,
+                                partyMin: (hdr.party || 65) - 5,
+                                partyMax: (hdr.g1 || 200) - 5,
+                                vehMin: hdr.vehNo - 12,
+                                dateMin: (hdr.date || hdr.vehNo + 55) - 10,
+                                mandalMin: (hdr.mandal || hdr.vehNo + 85) - 10,
+                                penMin: (hdr.penIns || hdr.dueAmt - 95) - 12,
+                                instMin: (hdr.instAmt || hdr.dueAmt - 55) - 12,
+                                dueMin: hdr.dueAmt - 15,
+                                dueMax: (hdr.remark || hdr.dueAmt + 65) - 4
+                            };
+                        }
+                    }
+
+                    // Find account row anchors using Vehicle Reg Number (e.g., AP39JJ4027)
+                    const vehRegex = /\b([A-Z]{2}\d{2}[A-Z]{1,3}\d{3,4})\b/i;
+                    let anchors = [];
+                    items.forEach(it => {
+                        const m = it.str.match(vehRegex);
+                        if (m) {
+                            anchors.push({ vehNo: m[1].toUpperCase(), y: it.y, x: it.x });
+                        }
+                    });
+
+                    // Sort anchors top-to-bottom (higher Y first in PDF coordinates)
+                    anchors.sort((a, b) => b.y - a.y);
+
+                    for (let i = 0; i < anchors.length; i++) {
+                        globalSno++;
+                        const anc = anchors[i];
+                        const yTop = (i === 0) ? (anc.y + 45) : ((anchors[i - 1].y + anc.y) / 2);
+                        const yBot = (i === anchors.length - 1) ? (anc.y - 65) : ((anc.y + anchors[i + 1].y) / 2);
+
+                        // Collect items in this row band
+                        const band = items.filter(it => it.y <= yTop && it.y > yBot);
+
+                        // 1. S.No (far left, small integer)
+                        let snoVal = globalSno;
+                        const leftNums = band.filter(it => it.x < (colX ? colX.acMin : 30) && /^\d{1,3}$/.test(it.str));
+                        if (leftNums.length) {
+                            leftNums.sort((a, b) => Math.abs(a.y - anc.y) - Math.abs(b.y - anc.y));
+                            snoVal = parseInt(leftNums[0].str, 10);
+                        }
+
+                        // 2. A/C Number (5-7 digits near A/C column)
+                        let accNo = '';
+                        const acCandidates = band.filter(it => {
+                            const inX = colX ? (it.x >= colX.acMin && it.x <= colX.acMax) : (it.x >= 20 && it.x <= 90);
+                            return inX && /^\d{5,7}[A-Z]?$/i.test(it.str);
+                        });
+                        if (acCandidates.length) {
+                            acCandidates.sort((a, b) => Math.abs(a.y - anc.y) - Math.abs(b.y - anc.y));
+                            accNo = acCandidates[0].str.replace(/[^\d]/g, '');
+                        }
+
+                        // 3. Customer Name (top lines of Party Address column)
+                        const partyItems = band
+                            .filter(it => colX ? (it.x >= colX.partyMin && it.x <= colX.partyMax) : (it.x > 80 && it.x < 230))
+                            .sort((a, b) => b.y - a.y || a.x - b.x);
+                        const custName = cleanCustomerName(partyItems.slice(0, 4).map(it => it.str));
+
+                        // 4. Date (Regular: "08" | Matured: "08/24")
+                        let type = 'REGULAR';
+                        let maturedYear = '';
+                        const dateItems = band.filter(it => {
+                            const nearY = Math.abs(it.y - anc.y) <= 18;
+                            const afterVeh = it.x >= anc.x - 5 && it.x <= (colX ? colX.mandalMin + 10 : anc.x + 95);
+                            return nearY && afterVeh;
+                        });
+                        for (let di of dateItems) {
+                            const matMatch = di.str.match(/\b(\d{1,2})\/(\d{2,4})\b/);
+                            if (matMatch) {
+                                type = 'MATURED';
+                                let yr = matMatch[2];
+                                maturedYear = yr.length === 2 ? ('20' + yr) : yr;
+                                break;
+                            }
+                        }
+
+                        // 5. Pen Ins & Due Amount (right of Mandal, near anchor Y)
+                        const rightNums = band
+                            .filter(it => Math.abs(it.y - anc.y) <= 18 && it.x > anc.x + 50)
+                            .sort((a, b) => a.x - b.x);
+
+                        let rawPenIns = '';
+                        let rawDueAmt = '';
+
+                        if (colX) {
+                            const penItem = rightNums.find(it => it.x >= colX.penMin && it.x < colX.instMin && /^\d+(\.\d+)?$/.test(it.str));
+                            if (penItem) rawPenIns = penItem.str;
+
+                            const dueItem = rightNums.find(it => it.x >= colX.dueMin && it.x <= colX.dueMax && /^[\d,]+\.\d{2}$/.test(it.str));
+                            if (dueItem) rawDueAmt = dueItem.str.replace(/,/g, '');
+                        }
+
+                        // Fallback if column detection shifted
+                        if (!rawPenIns || !rawDueAmt) {
+                            const numericTokens = rightNums
+                                .flatMap(it => it.str.split(/\s+/))
+                                .filter(t => /^[\d,]+(\.\d+)?$/.test(t));
+                            if (!rawPenIns && numericTokens.length >= 1) rawPenIns = numericTokens[0];
+                            const moneyTokens = numericTokens.filter(t => /\.\d{2}$/.test(t));
+                            if (!rawDueAmt && moneyTokens.length >= 2) rawDueAmt = moneyTokens[1].replace(/,/g, '');
+                            else if (!rawDueAmt && moneyTokens.length === 1) rawDueAmt = moneyTokens[0].replace(/,/g, '');
+                        }
+
+                        const mappedIns = calculateMappedIns(rawPenIns);
+                        const finalAmt = rawDueAmt ? String(Math.round(parseFloat(rawDueAmt))) : '';
+
+                        allParsed.push({
+                            pdfSno: snoVal,
+                            type,
+                            maturedYear,
+                            accountNumber: accNo,
+                            customerName: custName,
+                            vehicleNumber: anc.vehNo,
+                            ins: mappedIns,
+                            amount: finalAmt
+                        });
+                    }
+                }
+
+                // Apply Skip Serial Number Filter
+                const skippedCount = allParsed.filter(r => skipSet.has(r.pdfSno)).length;
+                extractedRows = allParsed.filter(r => !skipSet.has(r.pdfSno));
+
+                if (!extractedRows.length) {
+                    alert("No accounts could be extracted (or all were skipped). Please check the PDF file.");
+                    return;
+                }
+
+                renderPdfPreview(skippedCount);
+                document.getElementById('newTablePanel').style.display = 'block';
+                document.getElementById('newTablePanel').scrollIntoView({ behavior: 'smooth' });
+
+            } catch (err) {
+                alert("PDF Extraction Error: " + err.message);
+            } finally {
+                btn.innerHTML = '<i class="fas fa-magic"></i> Extract Accounts from PDF';
+                btn.disabled = false;
+            }
+        }
+
+        function renderPdfPreview(skippedCount = 0) {
+            const tbody = document.getElementById('pdfPreviewRows');
+            let regCount = 0, matCount = 0;
+
+            tbody.innerHTML = extractedRows.map((r, idx) => {
+                if (r.type === 'MATURED') matCount++; else regCount++;
+                return `
+                    <tr id="pdfRow_${idx}">
+                        <td><b>${r.pdfSno}</b></td>
+                        <td>
+                            <select onchange="updatePdfRow(${idx}, 'type', this.value)" style="min-width:105px;">
+                                <option value="REGULAR" ${r.type === 'REGULAR' ? 'selected' : ''}>REGULAR</option>
+                                <option value="MATURED" ${r.type === 'MATURED' ? 'selected' : ''}>MATURED</option>
+                            </select>
+                        </td>
+                        <td><input type="text" value="${r.maturedYear || ''}" placeholder="-" onchange="updatePdfRow(${idx}, 'maturedYear', this.value)" style="min-width:65px;"></td>
+                        <td><input type="number" value="${r.accountNumber}" onchange="updatePdfRow(${idx}, 'accountNumber', this.value)" style="min-width:95px;"></td>
+                        <td><input type="text" value="${r.customerName}" onchange="updatePdfRow(${idx}, 'customerName', this.value)" style="min-width:165px;"></td>
+                        <td><input type="text" value="${r.vehicleNumber}" onchange="updatePdfRow(${idx}, 'vehicleNumber', this.value)" style="min-width:115px;"></td>
+                        <td><input type="text" value="${r.ins}" onchange="updatePdfRow(${idx}, 'ins', this.value)" style="min-width:60px;"></td>
+                        <td><input type="number" value="${r.amount}" onchange="updatePdfRow(${idx}, 'amount', this.value)" style="min-width:95px;"></td>
+                        <td><button type="button" class="del-row-btn" onclick="deletePdfRow(${idx})"><i class="fas fa-trash"></i></button></td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('pdfSummaryStrip').innerHTML = `
+                <span class="sum-pill">Total Ready: ${extractedRows.length}</span>
+                <span class="sum-pill">Regular: ${regCount}</span>
+                <span class="sum-pill matured">Matured: ${matCount}</span>
+                ${skippedCount > 0 ? `<span class="sum-pill skipped">Skipped S.No: ${skippedCount}</span>` : ''}
+            `;
+        }
+
+        function updatePdfRow(idx, field, val) {
+            if (!extractedRows[idx]) return;
+            extractedRows[idx][field] = val.trim();
+        }
+
+        function deletePdfRow(idx) {
+            extractedRows.splice(idx, 1);
+            renderPdfPreview(0);
+        }
+
+        async function savePdfAccounts() {
+            const assignDate = document.getElementById('assignDate').value;
+            const branch = document.getElementById('branchSelect').value;
+            const executive = document.getElementById('execSelect').value;
+            const saveBtn = document.getElementById('saveNewBtn');
+
+            if (!assignDate || !branch || !executive) return alert("Please select Date, Branch, and Executive!");
+
+            const validRows = extractedRows.filter(r => r.accountNumber && r.amount);
+            if (!validRows.length) return alert("No valid accounts to save!");
+
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving Extracted Accounts...';
+            saveBtn.disabled = true;
+
+            try {
+                for (let r of validRows) {
+                    await db.ref('assigned_accounts').push({
                         date: assignDate,
-                        branch: currentSession.branch,
-                        executive: currentSession.executive,
-                        type: type,
-                        maturedYear: maturedYear,
-                        ins: insValue,
-                        accountNumber: accNo,
-                        amount: amt,
+                        branch: branch,
+                        executive: executive,
+                        type: r.type,
+                        maturedYear: r.type === 'MATURED' ? (r.maturedYear || String(currentYear)) : null,
+                        ins: r.ins,
+                        accountNumber: r.accountNumber,
+                        customerName: r.customerName || '',
+                        vehicleNumber: r.vehicleNumber || '',
+                        amount: r.amount,
                         status: "Pending",
                         timestamp: firebase.database.ServerValue.TIMESTAMP
                     });
                 }
-            }
-
-            if (accountsToSave.length === 0) return alert("Please fill at least one Account Number and Amount!");
-
-            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-            saveBtn.disabled = true;
-
-            try {
-                for (let acc of accountsToSave) {
-                    await db.ref('assigned_accounts').push(acc);
-                }
-                alert(`${accountsToSave.length} Accounts Saved Successfully!`);
-                document.getElementById('empTablePanel').style.display = 'none';
-                document.getElementById('empAssignForm').reset();
-                document.getElementById('empAssignDate').value = today;
-                toggleEmpMaturedYear();
-            } catch (error) {
-                alert("Error saving: " + error.message);
+                alert(`${validRows.length} Accounts Saved Successfully!`);
+                extractedRows = [];
+                document.getElementById('newTablePanel').style.display = 'none';
+                document.getElementById('pdfFileInput').value = '';
+                document.getElementById('pdfFileNameLabel').innerText = 'Click to Upload Due List PDF';
+                document.getElementById('skipSerialInput').value = '';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (err) {
+                alert("Error saving accounts: " + err.message);
             } finally {
-                saveBtn.innerHTML = 'Save Accounts <i class="fas fa-save"></i>';
+                saveBtn.innerHTML = 'Save Extracted Accounts <i class="fas fa-save"></i>';
                 saveBtn.disabled = false;
             }
         }
