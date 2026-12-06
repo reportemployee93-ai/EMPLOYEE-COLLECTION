@@ -513,6 +513,7 @@
                 : 'Click to Upload Due List PDF';
         }
 
+        // INS Rule: 3.2-4.1 => 4, 4.2-5.1 => 5, ..., 10+ => "10+"
         function calculateMappedIns(rawPenIns) {
             const val = parseFloat(rawPenIns);
             if (isNaN(val)) return String(rawPenIns || '');
@@ -530,12 +531,39 @@
             return set;
         }
 
-        function cleanCustomerName(rawLines) {
-            const joined = rawLines.join(' ').replace(/\s+/g, ' ').trim();
-            const cutIdx = joined.search(/\b(S\/O|W\/O|D\/O|SO\b|OWN\s+HOUSE|RENT\s+HOUSE|D\.?\s*NO|DR\.?\s*NO)/i);
-            let name = cutIdx > 2 ? joined.slice(0, cutIdx) : joined;
-            name = name.replace(/[-–,:;]+$/g, '').trim();
-            return name.substring(0, 45);
+        // Extract exact "NAME (SURNAME)" from Party Address column (up to closing ")")
+        function extractPartyNameWithSurname(partyItems) {
+            if (!partyItems || !partyItems.length) return '';
+
+            // Group text items into visual lines by Y coordinate (within 3pt tolerance)
+            const lines = [];
+            partyItems.forEach(it => {
+                let line = lines.find(l => Math.abs(l.y - it.y) <= 3);
+                if (!line) {
+                    line = { y: it.y, items: [] };
+                    lines.push(line);
+                }
+                line.items.push(it);
+            });
+            lines.sort((a, b) => b.y - a.y);
+
+            const orderedText = lines
+                .slice(0, 4)
+                .map(l => l.items.sort((a, b) => a.x - b.x).map(i => i.str).join(' '))
+                .join(' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            // Primary rule: capture from start up to the closing ")" of (SURNAME)
+            const surnameMatch = orderedText.match(/^([A-Z0-9\s\.]+?\([^)]+\))/i);
+            if (surnameMatch && surnameMatch[1]) {
+                return surnameMatch[1].replace(/\s+/g, ' ').trim();
+            }
+
+            // Fallback if parenthesis is missing/broken in a row
+            const cutIdx = orderedText.search(/\b(S\/O|W\/O|D\/O|SO\b|OWN\s+HOUSE|RENT\s+HOUSE|D\.?\s*NO|DR\.?\s*NO)/i);
+            let fallback = cutIdx > 2 ? orderedText.slice(0, cutIdx) : orderedText;
+            return fallback.replace(/[-–,:;]+$/g, '').trim().substring(0, 45);
         }
 
         async function extractFromPdf() {
@@ -582,8 +610,8 @@
                             colX = {
                                 acMin: (hdr.ac || 25) - 18,
                                 acMax: (hdr.party || (hdr.ac + 45)) - 5,
-                                partyMin: (hdr.party || 65) - 5,
-                                partyMax: (hdr.g1 || 200) - 5,
+                                partyMin: (hdr.party || 65) - 4,
+                                partyMax: (hdr.g1 || 200) - 6,
                                 vehMin: hdr.vehNo - 12,
                                 dateMin: (hdr.date || hdr.vehNo + 55) - 10,
                                 mandalMin: (hdr.mandal || hdr.vehNo + 85) - 10,
@@ -606,7 +634,8 @@
                     for (let i = 0; i < anchors.length; i++) {
                         globalSno++;
                         const anc = anchors[i];
-                        const yTop = (i === 0) ? (anc.y + 45) : ((anchors[i - 1].y + anc.y) / 2);
+                        // Row band: keep top tightly aligned to this row's start so previous row's address never leaks
+                        const yTop = (i === 0) ? (anc.y + 38) : Math.min(anc.y + 38, (anchors[i - 1].y + anc.y) / 2);
                         const yBot = (i === anchors.length - 1) ? (anc.y - 65) : ((anc.y + anchors[i + 1].y) / 2);
                         const band = items.filter(it => it.y <= yTop && it.y > yBot);
 
@@ -627,10 +656,11 @@
                             accNo = acCandidates[0].str.replace(/[^\d]/g, '');
                         }
 
-                        const partyItems = band
-                            .filter(it => colX ? (it.x >= colX.partyMin && it.x <= colX.partyMax) : (it.x > 80 && it.x < 230))
-                            .sort((a, b) => b.y - a.y || a.x - b.x);
-                        const custName = cleanCustomerName(partyItems.slice(0, 4).map(it => it.str));
+                        // Strictly filter Party Address column only (between Party header and G1 header)
+                        const partyItems = band.filter(it =>
+                            colX ? (it.x >= colX.partyMin && it.x < colX.partyMax) : (it.x > 80 && it.x < 210)
+                        );
+                        const custName = extractPartyNameWithSurname(partyItems);
 
                         let type = 'REGULAR';
                         let maturedYear = '';
@@ -713,7 +743,7 @@
                         </td>
                         <td><input type="text" value="${r.maturedYear || ''}" placeholder="-" onchange="updatePdfRow(${idx}, 'maturedYear', this.value)" style="min-width:65px;"></td>
                         <td><input type="number" value="${r.accountNumber}" onchange="updatePdfRow(${idx}, 'accountNumber', this.value)" style="min-width:95px;"></td>
-                        <td><input type="text" value="${r.customerName}" onchange="updatePdfRow(${idx}, 'customerName', this.value)" style="min-width:165px;"></td>
+                        <td><input type="text" value="${r.customerName}" onchange="updatePdfRow(${idx}, 'customerName', this.value)" style="min-width:185px;"></td>
                         <td><input type="text" value="${r.vehicleNumber}" onchange="updatePdfRow(${idx}, 'vehicleNumber', this.value)" style="min-width:115px;"></td>
                         <td><input type="text" value="${r.ins}" onchange="updatePdfRow(${idx}, 'ins', this.value)" style="min-width:60px;"></td>
                         <td><input type="number" value="${r.amount}" onchange="updatePdfRow(${idx}, 'amount', this.value)" style="min-width:95px;"></td>
