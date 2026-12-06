@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal - Month Target Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: white;
+            display: flex; flex-direction: column; align-items: center; padding: 20px 15px;
+        }
+        .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
+        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+
+        .container { position: relative; z-index: 1; width: 100%; max-width: 1140px; display: flex; flex-direction: column; gap: 18px; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 22px 20px; border-radius: 18px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .page-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
+        }
+        .page-header-left { display: flex; align-items: center; }
+        .back-icon { font-size: 20px; color: #00d2ff; cursor: pointer; margin-right: 14px; transition: 0.3s; }
+        .back-icon:hover { transform: translateX(-4px); }
+        .page-header h3 { font-size: 18px; font-weight: 600; }
+        .active-month-badge {
+            font-size: 11px; font-weight: 600;
+            background: rgba(0, 210, 255, 0.15); color: #00d2ff;
+            padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(0, 210, 255, 0.3);
+        }
+
+        .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
+        .btn-primary {
+            flex: 1; min-width: 140px; padding: 11px;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            border: none; border-radius: 9px; color: #fff;
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 210, 255, 0.3); }
+        .print-btn { background: linear-gradient(135deg, #f6d365, #fda085); display: none; }
+        .print-btn:hover { box-shadow: 0 8px 20px rgba(253, 160, 133, 0.35); }
+
+        .loading-box { text-align: center; padding: 35px 10px; color: rgba(255,255,255,0.7); font-size: 14px; }
+
+        /* ================= CLEAN FORMAL REPORT SHEET ================= */
+        #reportSheet {
+            display: none;
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 10px;
+            padding: 20px 22px 18px 22px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        #reportSheet * { font-family: 'Segoe UI', Arial, sans-serif; }
+
+        .report-banner {
+            display: flex; align-items: center; justify-content: space-between;
+            background: #0f2c59; color: #ffffff;
+            padding: 10px 16px; border-radius: 6px; margin-bottom: 14px;
+        }
+        .banner-title { font-size: 15.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+        .banner-month { font-size: 13.5px; font-weight: 700; background: #1d4e89; padding: 4px 14px; border-radius: 4px; }
+
+        .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+        .kpi-box { border: 1px solid #0f2c59; border-radius: 6px; overflow: hidden; background: #ffffff; }
+        .kpi-box-head {
+            background: #0f2c59; color: #ffffff; text-align: center;
+            font-size: 11px; font-weight: 700; padding: 5px 8px; letter-spacing: 0.5px; text-transform: uppercase;
+        }
+        .kpi-box-body {
+            padding: 9px 10px; text-align: center; font-size: 13px; font-weight: 600;
+            color: #0f172a; background: #f8fafc; font-variant-numeric: tabular-nums;
+        }
+        .kpi-box-body span.sep { color: #94a3b8; margin: 0 8px; font-weight: 400; }
+        .kpi-box-body strong { color: #0f2c59; font-weight: 700; }
+
+        .thin-divider { height: 2px; background: #0f2c59; margin-bottom: 14px; opacity: 0.85; }
+
+        .table-scroll { width: 100%; overflow-x: auto; }
+        .report-table { width: 100%; border-collapse: collapse; border: 1.5px solid #0f2c59; }
+        .report-table thead th {
+            background: #0f2c59; color: #ffffff; font-size: 10px; font-weight: 700;
+            text-transform: uppercase; padding: 8px 6px; text-align: center;
+            border: 1px solid #2b4c7e; line-height: 1.25;
+        }
+        .report-table tbody td {
+            font-size: 11.5px; font-weight: 500; color: #0f172a;
+            padding: 7px 6px; text-align: center; border: 1px solid #cbd5e1;
+            font-variant-numeric: tabular-nums;
+        }
+        .report-table tbody td.name-col { text-align: left; font-weight: 700; padding-left: 10px; color: #0f2c59; }
+        .report-table tbody td.type-col { font-size: 10.5px; font-weight: 600; line-height: 1.25; }
+        .report-table tbody td.status-col { font-weight: 700; color: #0f2c59; }
+        .report-table tbody tr:nth-child(even) { background: #f8fafc; }
+        .report-table tbody tr.grand-total-row td {
+            background: #dbeafe; color: #0f2c59; font-weight: 700; font-size: 11.5px;
+            border-top: 2px solid #0f2c59; border-bottom: 1.5px solid #0f2c59;
+        }
+
+        .footer-line {
+            height: 4px;
+            background: linear-gradient(90deg, #0f2c59 0%, #1d4e89 65%, #0f2c59 100%);
+            border-radius: 2px; margin-top: 14px;
+        }
+
+        @media (max-width: 720px) {
+            .kpi-row { grid-template-columns: 1fr; }
+        }
+
+        /* ================= CRISP A4 LANDSCAPE PRINT STYLES ================= */
+        @media print {
+            @page { margin: 8mm; size: A4 landscape; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+            .circle, #topControlPanel, #loadingPanel { display: none !important; }
+            .container { max-width: 100% !important; gap: 0 !important; }
+            #reportSheet {
+                display: block !important; box-shadow: none !important;
+                border-radius: 0 !important; padding: 0 !important; margin: 0 !important;
+            }
+            .kpi-row { grid-template-columns: repeat(3, 1fr) !important; gap: 10px !important; margin-bottom: 10px !important; }
+            .report-banner { padding: 8px 14px !important; margin-bottom: 10px !important; }
+            .banner-title { font-size: 14px !important; }
+            .banner-month { font-size: 12.5px !important; }
+            .kpi-box-head { font-size: 10px !important; padding: 4px !important; }
+            .kpi-box-body { font-size: 11.5px !important; padding: 7px 6px !important; }
+            .report-table thead th { font-size: 9px !important; padding: 6px 4px !important; }
+            .report-table tbody td { font-size: 10px !important; padding: 5px 4px !important; }
+            .report-table tbody tr.grand-total-row td { font-size: 10.5px !important; }
+            .table-scroll { overflow: visible !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+
+    <div class="container">
+        <div class="glass-panel" id="loadingPanel">
+            <div class="loading-box"><i class="fas fa-spinner fa-spin"></i> Loading Target Report...</div>
+        </div>
+
+        <div class="glass-panel" id="topControlPanel" style="display:none;">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <i class="fas fa-arrow-left back-icon" onclick="navTo('dashboard.html')"></i>
+                    <h3>Month Target Report</h3>
+                </div>
+                <span class="active-month-badge" id="badgeTargetMonth"></span>
+            </div>
+
+            <div class="btn-group">
+                <button onclick="loadMyTargetReport()" class="btn-primary" id="refreshBtn">
+                    <i class="fas fa-sync-alt"></i> Refresh Report
+                </button>
+                <button onclick="window.print()" class="btn-primary print-btn" id="printBtn">
+                    <i class="fas fa-print"></i> Print Report
+                </button>
+            </div>
+        </div>
+
+        <!-- CLEAN FORMAL REPORT SHEET -->
+        <div id="reportSheet">
+            <div class="report-banner">
+                <div class="banner-title" id="bannerTitle">TARGET REPORT</div>
+                <div class="banner-month" id="bannerMonth">MM/YYYY</div>
+            </div>
+
+            <div class="kpi-row">
+                <div class="kpi-box">
+                    <div class="kpi-box-head">REGULAR</div>
+                    <div class="kpi-box-body">
+                        Target: <strong id="kpiRegTarget">0.00/-</strong>
+                        <span class="sep">|</span>
+                        Achieved: <strong id="kpiRegAch">0.00/-</strong>
+                    </div>
+                </div>
+                <div class="kpi-box">
+                    <div class="kpi-box-head">MATURED</div>
+                    <div class="kpi-box-body">
+                        Target: <strong id="kpiMatTarget">0.00/-</strong>
+                        <span class="sep">|</span>
+                        Achieved: <strong id="kpiMatAch">0.00/-</strong>
+                    </div>
+                </div>
+                <div class="kpi-box">
+                    <div class="kpi-box-head">SEIZING</div>
+                    <div class="kpi-box-body">
+                        Target: <strong id="kpiSeizTarget">0</strong>
+                        <span class="sep">|</span>
+                        Achieved: <strong id="kpiSeizAch">0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="thin-divider"></div>
+
+            <div class="table-scroll">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>NAME</th>
+                            <th>ACCOUNTS TYPE (INS)</th>
+                            <th>ASSIGNED ACCOUNTS</th>
+                            <th>ASSIGNED AMOUNT</th>
+                            <th>MONTH COMMITMENT AMOUNT TARGET</th>
+                            <th>SEIZING TARGET</th>
+                            <th>ACHIEVED AMOUNT TARGET</th>
+                            <th>ACHIEVED SEIZING</th>
+                            <th>ACHIEVED RECEIPTS</th>
+                            <th>STATUS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody"></tbody>
+                </table>
+            </div>
+
+            <div class="footer-line"></div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
+            authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
+            databaseURL: "https://sri-vishnu-priya-finance-c591f-default-rtdb.firebaseio.com",
+            projectId: "sri-vishnu-priya-finance-c591f",
+            storageBucket: "sri-vishnu-priya-finance-c591f.firebasestorage.app",
+            messagingSenderId: "184676228358",
+            appId: "1:184676228358:web:c2b32b68debeeadadfd287"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentSession = null;
+        let geoWatchId = null;
+        let geoTimerId = null;
+        let lastSavedCoords = null;
+
+        function safeKey(str) {
+            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        function getCurrentMonth() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatMonthLabel(ym) {
+            if (!ym) return "";
+            const [y, m] = ym.split('-');
+            const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+            return `${months[parseInt(m, 10) - 1]} ${y}`;
+        }
+
+        function formatMonthNumeric(ym) {
+            if (!ym) return "";
+            const [y, m] = ym.split('-');
+            return `${m}/${y}`;
+        }
+
+        function toPoints(amount) {
+            let num = parseFloat(amount) || 0;
+            return (num / 100000).toFixed(2) + "/-";
+        }
+
+        function getSid() {
+            return new URLSearchParams(window.location.search).get('sid');
+        }
+
+        function navTo(page) {
+            const sid = getSid();
+            window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
+        }
+
+        // ================= AUTO LOCATION TRACKING (KM & MINUTES) =================
+        function getDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function pushLocation(session, lat, lng, accuracy, reason, note) {
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const payload = {
+                branch: session.branch,
+                executive: session.executive,
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lng.toFixed(6)),
+                accuracy: Math.round(accuracy || 0),
+                reason: reason,
+                note: note || '',
+                date: todayStr,
+                time: timeStr,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            const basePath = `employee_locations/${safeKey(session.branch)}/${safeKey(session.executive)}`;
+            lastSavedCoords = { lat, lng };
+            db.ref(`${basePath}/latest`).set(payload);
+            db.ref(`${basePath}/history/${todayStr}`).push(payload);
+        }
+
+        function startAutoTracking(session) {
+            if (!navigator.geolocation || !session) return;
+            const mode = (session.trackMode || 'KM').toUpperCase();
+            const val = parseFloat(session.trackValue) || (mode === 'MINUTES' ? 5 : 1);
+
+            if (mode === 'KM') {
+                geoWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        const { latitude, longitude, accuracy } = pos.coords;
+                        if (!lastSavedCoords) { lastSavedCoords = { lat: latitude, lng: longitude }; return; }
+                        const dist = getDistanceKm(lastSavedCoords.lat, lastSavedCoords.lng, latitude, longitude);
+                        if (dist >= val) pushLocation(session, latitude, longitude, accuracy, 'AUTO_KM', `Moved ${dist.toFixed(2)} KM`);
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+            } else if (mode === 'MINUTES') {
+                geoTimerId = setInterval(() => {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'AUTO_MINUTES', `Every ${val} min`),
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+                    );
+                }, Math.max(1, val) * 60 * 1000);
+            }
+        }
+
+        function formatInsList(setObj, isMatured) {
+            const arr = Array.from(setObj).filter(Boolean);
+            if (arr.length === 0) return '';
+            if (isMatured) {
+                arr.sort();
+                return `(${arr.join(', ')})`;
+            } else {
+                arr.sort((a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0));
+                return `(${arr.join(', ')})`;
+            }
+        }
+
+        // ================= VERIFY FIREBASE SESSION =================
+        const sid = getSid();
+        if (!sid) {
+            window.location.href = 'index.html';
+        } else {
+            db.ref('active_sessions/' + sid).once('value').then((snap) => {
+                const session = snap.val();
+                if (!session || !session.executive || !session.branch) {
+                    alert("Session expired. Please login again.");
+                    window.location.href = 'index.html';
+                    return;
+                }
+                currentSession = session;
+                if (!currentSession.month) currentSession.month = getCurrentMonth();
+
+                document.getElementById('badgeTargetMonth').innerText = formatMonthLabel(currentSession.month);
+                document.getElementById('loadingPanel').style.display = 'none';
+                document.getElementById('topControlPanel').style.display = 'block';
+
+                startAutoTracking(session);
+                loadMyTargetReport();
+            }).catch(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        async function loadMyTargetReport() {
+            if (!currentSession) return;
+            const monthVal = currentSession.month;
+            const monthLabel = formatMonthNumeric(monthVal);
+            const branch = currentSession.branch;
+            const exec = currentSession.executive;
+
+            const btn = document.getElementById('refreshBtn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+
+            try {
+                const [accSnap, targetSnap] = await Promise.all([
+                    db.ref('assigned_accounts').once('value'),
+                    db.ref(`monthly_targets/${monthVal}/${safeKey(branch)}/${safeKey(exec)}`).once('value')
+                ]);
+
+                const accData = accSnap.val();
+                const tObj = targetSnap.val();
+
+                const buckets = {
+                    REGULAR: { insSet: new Set(), assignedCount: 0, assignedAmt: 0, targetAmt: 0, targetSeiz: 0, achAmt: 0, achSeiz: 0, achReceipts: 0, hasData: false },
+                    MATURED: { insSet: new Set(), assignedCount: 0, assignedAmt: 0, targetAmt: 0, targetSeiz: 0, achAmt: 0, achSeiz: 0, achReceipts: 0, hasData: false }
+                };
+
+                // 1. Load Targets
+                if (tObj) {
+                    if (tObj.REGULAR) {
+                        buckets.REGULAR.targetAmt = parseFloat(tObj.REGULAR.amountTarget) || 0;
+                        buckets.REGULAR.targetSeiz = parseInt(tObj.REGULAR.seizingTarget, 10) || 0;
+                        buckets.REGULAR.hasData = true;
+                    }
+                    if (tObj.MATURED) {
+                        buckets.MATURED.targetAmt = parseFloat(tObj.MATURED.amountTarget) || 0;
+                        buckets.MATURED.targetSeiz = parseInt(tObj.MATURED.seizingTarget, 10) || 0;
+                        buckets.MATURED.hasData = true;
+                    }
+                }
+
+                // 2. Process Assigned Accounts & Collections
+                if (accData) {
+                    for (let k in accData) {
+                        let item = accData[k];
+                        if (
+                            item.branch === branch &&
+                            item.executive && item.executive.trim().toUpperCase() === exec.trim().toUpperCase() &&
+                            item.date && item.date.startsWith(monthVal)
+                        ) {
+                            const type = item.type;
+                            if (type !== 'REGULAR' && type !== 'MATURED') continue;
+
+                            const b = buckets[type];
+                            b.hasData = true;
+                            b.assignedCount += 1;
+                            b.assignedAmt += parseFloat(item.amount) || 0;
+
+                            if (type === 'REGULAR' && item.ins) b.insSet.add(String(item.ins));
+                            if (type === 'MATURED' && item.maturedYear) b.insSet.add(String(item.maturedYear));
+
+                            if (item.status && item.status !== 'Pending') {
+                                const collected = parseFloat(item.collectedAmount) || 0;
+                                // Seizing amount included in Achieved Amount Target
+                                b.achAmt += collected;
+                                if (item.status === 'SEIZING') b.achSeiz += 1;
+                                else b.achReceipts += 1;
+                            }
+                        }
+                    }
+                }
+
+                if (!buckets.REGULAR.hasData && !buckets.MATURED.hasData) {
+                    document.getElementById('reportSheet').style.display = 'none';
+                    document.getElementById('printBtn').style.display = 'none';
+                    alert(`No target or account data found for ${monthLabel}!`);
+                    btn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh Report';
+                    return;
+                }
+
+                document.getElementById('bannerTitle').innerText = `${exec.toUpperCase()} - TARGET REPORT (${branch.toUpperCase()})`;
+                document.getElementById('bannerMonth').innerText = monthLabel;
+                document.title = `${exec.toUpperCase()} - TARGET REPORT (${monthLabel})`;
+
+                let grandAssignedCount = 0, grandAssignedAmt = 0;
+                let grandTargetAmt = 0, grandAchAmt = 0;
+                let seizTargetTotal = 0, seizAchTotal = 0, grandReceipts = 0;
+
+                let tbodyHtml = '';
+
+                ['REGULAR', 'MATURED'].forEach(type => {
+                    const row = buckets[type];
+                    if (!row.hasData) return;
+
+                    grandAssignedCount += row.assignedCount;
+                    grandAssignedAmt += row.assignedAmt;
+                    grandTargetAmt += row.targetAmt;
+                    grandAchAmt += row.achAmt;
+                    seizTargetTotal += row.targetSeiz;
+                    seizAchTotal += row.achSeiz;
+                    grandReceipts += row.achReceipts;
+
+                    const statusPct = row.targetAmt > 0
+                        ? Math.round((row.achAmt / row.targetAmt) * 100) + '%'
+                        : '-';
+
+                    const insTag = formatInsList(row.insSet, type === 'MATURED');
+
+                    tbodyHtml += `
+                        <tr>
+                            <td class="name-col">${exec.toUpperCase()}</td>
+                            <td class="type-col">${type}<br>${insTag}</td>
+                            <td>${row.assignedCount}</td>
+                            <td>${toPoints(row.assignedAmt)}</td>
+                            <td>${toPoints(row.targetAmt)}</td>
+                            <td>${row.targetSeiz}</td>
+                            <td>${toPoints(row.achAmt)}</td>
+                            <td>${row.achSeiz}</td>
+                            <td>${row.achReceipts}</td>
+                            <td class="status-col">${statusPct}</td>
+                        </tr>
+                    `;
+                });
+
+                const grandStatusPct = grandTargetAmt > 0
+                    ? Math.round((grandAchAmt / grandTargetAmt) * 100) + '%'
+                    : '-';
+
+                tbodyHtml += `
+                    <tr class="grand-total-row">
+                        <td class="name-col">GRAND TOTAL</td>
+                        <td>-</td>
+                        <td>${grandAssignedCount}</td>
+                        <td>${toPoints(grandAssignedAmt)}</td>
+                        <td>${toPoints(grandTargetAmt)}</td>
+                        <td>${seizTargetTotal}</td>
+                        <td>${toPoints(grandAchAmt)}</td>
+                        <td>${seizAchTotal}</td>
+                        <td>${grandReceipts}</td>
+                        <td>${grandStatusPct}</td>
+                    </tr>
+                `;
+
+                document.getElementById('kpiRegTarget').innerText = toPoints(buckets.REGULAR.targetAmt);
+                document.getElementById('kpiRegAch').innerText = toPoints(buckets.REGULAR.achAmt);
+                document.getElementById('kpiMatTarget').innerText = toPoints(buckets.MATURED.targetAmt);
+                document.getElementById('kpiMatAch').innerText = toPoints(buckets.MATURED.achAmt);
+                document.getElementById('kpiSeizTarget').innerText = seizTargetTotal;
+                document.getElementById('kpiSeizAch').innerText = seizAchTotal;
+
+                document.getElementById('reportTableBody').innerHTML = tbodyHtml;
+                document.getElementById('reportSheet').style.display = 'block';
+                document.getElementById('printBtn').style.display = 'block';
+
+            } catch (err) {
+                alert("Error loading target report: " + err.message);
+            } finally {
+                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh Report';
+            }
+        }
+    </script>
+</body>
+</html>
