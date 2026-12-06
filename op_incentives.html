@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal - OP Report Incentives</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: white;
+            display: flex; flex-direction: column; align-items: center; padding: 20px 15px;
+        }
+        .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
+        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+
+        .container { position: relative; z-index: 1; width: 100%; max-width: 1020px; display: flex; flex-direction: column; gap: 18px; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 22px 20px; border-radius: 18px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .page-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
+        }
+        .page-header-left { display: flex; align-items: center; }
+        .back-icon { font-size: 20px; color: #00d2ff; cursor: pointer; margin-right: 14px; transition: 0.3s; }
+        .back-icon:hover { transform: translateX(-4px); }
+        .page-header h3 { font-size: 18px; font-weight: 600; }
+        .active-month-badge {
+            font-size: 11px; font-weight: 600;
+            background: rgba(0, 210, 255, 0.15); color: #00d2ff;
+            padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(0, 210, 255, 0.3);
+        }
+
+        .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
+        .btn-primary {
+            flex: 1; min-width: 140px; padding: 11px;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            border: none; border-radius: 9px; color: #fff;
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 210, 255, 0.3); }
+        .print-btn { background: linear-gradient(135deg, #f6d365, #fda085); display: none; }
+        .print-btn:hover { box-shadow: 0 8px 20px rgba(253, 160, 133, 0.35); }
+
+        .loading-box { text-align: center; padding: 35px 10px; color: rgba(255,255,255,0.7); font-size: 14px; }
+
+        /* ================= OP REPORT INCENTIVES PRINT SHEET ================= */
+        #opSheet {
+            display: none;
+            background: #ffffff;
+            color: #000000;
+            border-radius: 10px;
+            padding: 24px 22px 20px 22px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            font-family: Arial, 'Segoe UI', sans-serif;
+        }
+        #opSheet * { font-family: Arial, 'Segoe UI', sans-serif; }
+
+        /* Top Title with Triple Side Lines */
+        .op-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .triple-lines {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .triple-lines span {
+            display: block;
+            height: 2.5px;
+            background: #000000;
+            width: 100%;
+        }
+        .op-title-box {
+            border: 2.5px solid #000000;
+            border-radius: 14px;
+            padding: 6px 26px;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            white-space: nowrap;
+            color: #000000;
+        }
+
+        /* NAME & CAMP Info Row */
+        .info-boxes-row {
+            display: grid;
+            grid-template-columns: 1fr 1.15fr;
+            gap: 14px;
+            margin-bottom: 14px;
+        }
+        .info-box {
+            display: flex;
+            align-items: stretch;
+            border: 2px solid #000000;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .info-label {
+            background: #e2e2e2;
+            color: #000000;
+            font-size: 14px;
+            font-weight: 800;
+            padding: 7px 12px;
+            border-right: 2px solid #000000;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+        }
+        .info-val {
+            background: #ffffff;
+            color: #000000;
+            font-size: 15px;
+            font-weight: 800;
+            padding: 7px 14px;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+
+        /* Main Table */
+        .table-scroll { width: 100%; overflow-x: auto; }
+        .op-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 2px solid #000000;
+        }
+        .op-table thead th {
+            background: #e2e2e2;
+            color: #000000;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            text-align: center;
+            padding: 9px 6px;
+            border: 1.5px solid #000000;
+            line-height: 1.25;
+        }
+        .op-table tbody td {
+            color: #000000;
+            font-size: 13.5px;
+            font-weight: 700;
+            text-align: center;
+            padding: 7px 6px;
+            border: 1.5px solid #000000;
+            height: 34px;
+            font-variant-numeric: tabular-nums;
+        }
+        .tick-mark {
+            font-size: 18px;
+            font-weight: 900;
+            color: #000000;
+            line-height: 1;
+        }
+
+        /* Bottom Double Lines */
+        .bottom-double-line {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .bottom-double-line span {
+            display: block;
+            height: 2.5px;
+            background: #000000;
+            width: 100%;
+        }
+
+        @media (max-width: 720px) {
+            .info-boxes-row { grid-template-columns: 1fr; }
+            .op-title-box { font-size: 15px; padding: 5px 14px; }
+        }
+
+        /* ================= CRISP A4 PRINT STYLES ================= */
+        @media print {
+            @page { margin: 10mm; size: A4 landscape; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+            .circle, #topControlPanel, #loadingPanel { display: none !important; }
+            .container { max-width: 100% !important; gap: 0 !important; }
+            #opSheet {
+                display: block !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .info-boxes-row { grid-template-columns: 1fr 1.15fr !important; }
+            .table-scroll { overflow: visible !important; }
+            .op-title-box { font-size: 20px !important; padding: 5px 22px !important; }
+            .info-label, .info-val { font-size: 13px !important; padding: 6px 10px !important; }
+            .op-table thead th { font-size: 11px !important; padding: 7px 5px !important; }
+            .op-table tbody td { font-size: 12.5px !important; padding: 6px 5px !important; height: 30px !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+
+    <div class="container">
+        <div class="glass-panel" id="loadingPanel">
+            <div class="loading-box"><i class="fas fa-spinner fa-spin"></i> Loading OP Incentives...</div>
+        </div>
+
+        <div class="glass-panel" id="topControlPanel" style="display:none;">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <i class="fas fa-arrow-left back-icon" onclick="navTo('dashboard.html')"></i>
+                    <h3>OP Report Incentives</h3>
+                </div>
+                <span class="active-month-badge" id="badgeOpMonth"></span>
+            </div>
+
+            <div class="btn-group">
+                <button onclick="loadOpIncentives()" class="btn-primary" id="refreshBtn">
+                    <i class="fas fa-sync-alt"></i> Refresh Report
+                </button>
+                <button onclick="window.print()" class="btn-primary print-btn" id="printBtn">
+                    <i class="fas fa-print"></i> Print Report
+                </button>
+            </div>
+        </div>
+
+        <!-- OP REPORT INCENTIVES SHEET -->
+        <div id="opSheet">
+            <div class="op-title-row">
+                <div class="triple-lines"><span></span><span></span><span></span></div>
+                <div class="op-title-box">OP REPORT INCENTIVES</div>
+                <div class="triple-lines"><span></span><span></span><span></span></div>
+            </div>
+
+            <div class="info-boxes-row">
+                <div class="info-box">
+                    <div class="info-label">NAME :</div>
+                    <div class="info-val" id="sheetExecName">-</div>
+                </div>
+                <div class="info-box">
+                    <div class="info-label">CAMP :</div>
+                    <div class="info-val" id="sheetCamp">-</div>
+                </div>
+            </div>
+
+            <div class="table-scroll">
+                <table class="op-table">
+                    <thead>
+                        <tr>
+                            <th style="width:7%;">S.NO</th>
+                            <th style="width:14%;">OP A/c NO</th>
+                            <th style="width:10%;">INS</th>
+                            <th style="width:13%;">OFFICE PAID</th>
+                            <th style="width:28%;">PHONE PAY RECEIPT UNENTERED<br>DUE TO LOCK MORE THAN - 1/-</th>
+                            <th style="width:14%;">RECEIPT AMT</th>
+                            <th style="width:14%;">CAMP CHARGES</th>
+                        </tr>
+                    </thead>
+                    <tbody id="opTableBody"></tbody>
+                </table>
+            </div>
+
+            <div class="bottom-double-line">
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
+            authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
+            databaseURL: "https://sri-vishnu-priya-finance-c591f-default-rtdb.firebaseio.com",
+            projectId: "sri-vishnu-priya-finance-c591f",
+            storageBucket: "sri-vishnu-priya-finance-c591f.firebasestorage.app",
+            messagingSenderId: "184676228358",
+            appId: "1:184676228358:web:c2b32b68debeeadadfd287"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentSession = null;
+        let geoWatchId = null;
+        let geoTimerId = null;
+        let lastSavedCoords = null;
+
+        function safeKey(str) {
+            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        function getCurrentMonth() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatMonthLabel(ym) {
+            if (!ym) return "";
+            const [y, m] = ym.split('-');
+            const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+            return `${months[parseInt(m, 10) - 1]} ${y}`;
+        }
+
+        function formatMonthNumeric(ym) {
+            if (!ym) return "";
+            const [y, m] = ym.split('-');
+            return `${m}/${y}`;
+        }
+
+        function getSid() {
+            return new URLSearchParams(window.location.search).get('sid');
+        }
+
+        function navTo(page) {
+            const sid = getSid();
+            window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
+        }
+
+        // ================= AUTO LOCATION TRACKING (KM & MINUTES) =================
+        function getDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function pushLocation(session, lat, lng, accuracy, reason, note) {
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const payload = {
+                branch: session.branch,
+                executive: session.executive,
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lng.toFixed(6)),
+                accuracy: Math.round(accuracy || 0),
+                reason: reason,
+                note: note || '',
+                date: todayStr,
+                time: timeStr,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            const basePath = `employee_locations/${safeKey(session.branch)}/${safeKey(session.executive)}`;
+            lastSavedCoords = { lat, lng };
+            db.ref(`${basePath}/latest`).set(payload);
+            db.ref(`${basePath}/history/${todayStr}`).push(payload);
+        }
+
+        function startAutoTracking(session) {
+            if (!navigator.geolocation || !session) return;
+            const mode = (session.trackMode || 'KM').toUpperCase();
+            const val = parseFloat(session.trackValue) || (mode === 'MINUTES' ? 5 : 1);
+
+            if (mode === 'KM') {
+                geoWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        const { latitude, longitude, accuracy } = pos.coords;
+                        if (!lastSavedCoords) { lastSavedCoords = { lat: latitude, lng: longitude }; return; }
+                        const dist = getDistanceKm(lastSavedCoords.lat, lastSavedCoords.lng, latitude, longitude);
+                        if (dist >= val) pushLocation(session, latitude, longitude, accuracy, 'AUTO_KM', `Moved ${dist.toFixed(2)} KM`);
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+            } else if (mode === 'MINUTES') {
+                geoTimerId = setInterval(() => {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'AUTO_MINUTES', `Every ${val} min`),
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+                    );
+                }, Math.max(1, val) * 60 * 1000);
+            }
+        }
+
+        // ================= VERIFY FIREBASE SESSION =================
+        const sid = getSid();
+        if (!sid) {
+            window.location.href = 'index.html';
+        } else {
+            db.ref('active_sessions/' + sid).once('value').then((snap) => {
+                const session = snap.val();
+                if (!session || !session.executive || !session.branch) {
+                    alert("Session expired. Please login again.");
+                    window.location.href = 'index.html';
+                    return;
+                }
+                currentSession = session;
+                if (!currentSession.month) currentSession.month = getCurrentMonth();
+
+                document.getElementById('badgeOpMonth').innerText = formatMonthLabel(currentSession.month);
+                document.getElementById('loadingPanel').style.display = 'none';
+                document.getElementById('topControlPanel').style.display = 'block';
+
+                startAutoTracking(session);
+                loadOpIncentives();
+            }).catch(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        function computeCampLabel(hasRegular, hasMatured, regInsNums) {
+            let insSuffix = '';
+            const uniqueNums = Array.from(regInsNums).filter(n => !isNaN(n)).sort((a, b) => a - b);
+
+            if (uniqueNums.length === 1) {
+                insSuffix = `${uniqueNums[0]} INS`;
+            } else if (uniqueNums.length > 1) {
+                insSuffix = `${uniqueNums[0]}+`;
+            }
+
+            if (hasRegular && hasMatured) {
+                return insSuffix ? `REGULAR & MATURED ${insSuffix}` : 'REGULAR & MATURED';
+            } else if (hasRegular) {
+                return insSuffix ? `REGULAR ${insSuffix}` : 'REGULAR';
+            } else if (hasMatured) {
+                return 'MATURED';
+            }
+            return '-';
+        }
+
+        function loadOpIncentives() {
+            if (!currentSession) return;
+            const monthVal = currentSession.month;
+            const monthLabel = formatMonthNumeric(monthVal);
+            const branch = currentSession.branch;
+            const exec = currentSession.executive;
+
+            const btn = document.getElementById('refreshBtn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+
+            db.ref('assigned_accounts').once('value').then((snapshot) => {
+                const data = snapshot.val();
+
+                let hasRegular = false;
+                let hasMatured = false;
+                let regInsNums = new Set();
+                let opQrRows = [];
+
+                if (data) {
+                    for (let k in data) {
+                        let item = data[k];
+                        if (
+                            item.branch === branch &&
+                            item.executive && item.executive.trim().toUpperCase() === exec.trim().toUpperCase() &&
+                            item.date && item.date.startsWith(monthVal)
+                        ) {
+                            if (item.type === 'REGULAR') {
+                                hasRegular = true;
+                                const insNum = parseInt(item.ins, 10);
+                                if (!isNaN(insNum)) regInsNums.add(insNum);
+                            } else if (item.type === 'MATURED') {
+                                hasMatured = true;
+                            }
+
+                            // Include only OP and QR entries in the OP Incentives table
+                            if (item.status === 'OP' || item.status === 'QR') {
+                                opQrRows.push({
+                                    accNo: item.accountNumber || '',
+                                    ins: item.ins || '',
+                                    type: item.type || 'REGULAR',
+                                    status: item.status,
+                                    amt: parseFloat(item.collectedAmount) || 0
+                                });
+                            }
+                        }
+                    }
+                }
+
+                const campText = computeCampLabel(hasRegular, hasMatured, regInsNums);
+                document.getElementById('sheetExecName').innerText = exec.toUpperCase();
+                document.getElementById('sheetCamp').innerText = campText;
+                document.title = `${exec.toUpperCase()} - OP REPORT INCENTIVES (${monthLabel})`;
+
+                // Render minimum 10 rows (pad with blank numbered rows if < 10)
+                const totalRows = Math.max(10, opQrRows.length);
+                let html = '';
+
+                for (let i = 0; i < totalRows; i++) {
+                    if (i < opQrRows.length) {
+                        const row = opQrRows[i];
+                        const typeTag = row.type === 'MATURED' ? '(M)' : '(R)';
+                        const insDisplay = row.ins ? `${row.ins} ${typeTag}` : typeTag;
+                        const opTick = row.status === 'OP' ? '<span class="tick-mark">&#10003;</span>' : '';
+                        const qrTick = row.status === 'QR' ? '<span class="tick-mark">&#10003;</span>' : '';
+                        const amtDisplay = `${Math.round(row.amt)}/-`;
+
+                        html += `
+                            <tr>
+                                <td>${i + 1}</td>
+                                <td>${row.accNo}</td>
+                                <td>${insDisplay}</td>
+                                <td>${opTick}</td>
+                                <td>${qrTick}</td>
+                                <td>${amtDisplay}</td>
+                                <td></td>
+                            </tr>
+                        `;
+                    } else {
+                        html += `
+                            <tr>
+                                <td>${i + 1}</td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                        `;
+                    }
+                }
+
+                document.getElementById('opTableBody').innerHTML = html;
+                document.getElementById('opSheet').style.display = 'block';
+                document.getElementById('printBtn').style.display = 'block';
+                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh Report';
+            }).catch((err) => {
+                alert("Error loading OP Incentives: " + err.message);
+                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh Report';
+            });
+        }
+    </script>
+</body>
+</html>
