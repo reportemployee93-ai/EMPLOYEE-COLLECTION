@@ -139,7 +139,7 @@
 
         .sheet-body {
             display: grid;
-            grid-template-columns: 1fr 195px;
+            grid-template-columns: 1fr 205px;
             gap: 14px;
             align-items: start;
         }
@@ -155,7 +155,7 @@
         .day-column {
             display: flex;
             flex-direction: column;
-            gap: 9px;
+            gap: 10px;
             border-right: 1px solid #cbd5e1;
             padding-right: 10px;
         }
@@ -175,10 +175,10 @@
         .day-card-date {
             background: #dbeafe;
             color: #0f2c59;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 800;
             text-align: center;
-            padding: 3px 4px;
+            padding: 3.5px 4px;
             border-radius: 3px;
             margin-bottom: 3px;
         }
@@ -189,19 +189,19 @@
         .day-line {
             display: flex;
             justify-content: space-between;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 700;
             color: #0f172a;
-            padding: 1.5px 4px;
+            padding: 2px 4px;
             font-variant-numeric: tabular-nums;
         }
         .day-total {
             display: flex;
             justify-content: space-between;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 800;
             color: #0f2c59;
-            padding: 2.5px 4px 2px 4px;
+            padding: 3px 4px 2px 4px;
             margin-top: 2px;
             border-top: 1px solid #0f2c59;
             border-bottom: 1px dashed #64748b;
@@ -217,22 +217,27 @@
             background: #0f2c59;
             color: #ffffff;
             text-align: center;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 800;
-            padding: 5px 6px;
+            padding: 6px 6px;
             border-radius: 4px;
-            margin-bottom: 7px;
+            margin-bottom: 8px;
             letter-spacing: 0.4px;
             text-transform: uppercase;
+        }
+        #summaryList {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
         }
         .summary-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 700;
             color: #0f172a;
-            padding: 2px 2px;
+            padding: 2.5px 2px;
             cursor: pointer;
             font-variant-numeric: tabular-nums;
         }
@@ -241,14 +246,14 @@
             border-radius: 3px;
         }
 
-        /* Simple Total Amount Block (No 'Grand Total' Text) */
+        /* Simple Total Amount Block */
         .simple-total-box {
-            margin-top: 10px;
+            margin-top: 12px;
             text-align: center;
             border-top: 2px solid #0f2c59;
             border-bottom: 2px solid #0f2c59;
-            padding: 6px 4px;
-            font-size: 18px;
+            padding: 7px 4px;
+            font-size: 19px;
             font-weight: 800;
             color: #0f2c59;
             font-variant-numeric: tabular-nums;
@@ -297,43 +302,125 @@
             .summary-col { border-left: none; border-top: 2px solid #0f2c59; padding-left: 0; padding-top: 12px; }
         }
 
-        /* ================= STRICT SINGLE-PAGE A4 PORTRAIT PRINT STYLES ================= */
+        /* ================= FULL A4 PORTRAIT PRINT STYLES ================= */
         @media print {
-            @page { margin: 6mm; size: A4 portrait; }
+            @page { margin: 7mm; size: A4 portrait; }
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             html, body {
                 background: #ffffff !important;
                 padding: 0 !important;
                 margin: 0 !important;
                 width: 100% !important;
-                height: auto !important;
+                height: 282mm !important;
+                overflow: hidden !important;
             }
             .circle, #topControlPanel, #loadingPanel, .edit-tip, .modal-overlay { display: none !important; }
-            .container { max-width: 100% !important; width: 100% !important; gap: 0 !important; }
+            .container { max-width: 100% !important; width: 100% !important; height: 282mm !important; gap: 0 !important; }
             #campSheet {
-                display: block !important;
+                display: flex !important;
+                flex-direction: column !important;
                 box-shadow: none !important;
                 border-radius: 0 !important;
                 padding: 0 !important;
                 margin: 0 !important;
                 width: 100% !important;
+                height: 282mm !important;
+                overflow: hidden !important;
+            }
+            .sheet-banner {
+                font-size: 21px !important;
+                padding: 9px 12px !important;
+                margin-bottom: 6px !important;
+                flex-shrink: 0 !important;
+            }
+            .sheet-subbar {
+                font-size: 14.5px !important;
+                margin-bottom: 10px !important;
+                padding-bottom: 5px !important;
+                flex-shrink: 0 !important;
+            }
+            .sheet-body {
+                flex: 1 !important;
+                display: grid !important;
+                grid-template-columns: 1fr 195px !important;
+                gap: 12px !important;
+                align-items: stretch !important;
+                min-height: 0 !important;
+            }
+            .days-columns {
+                display: grid !important;
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 0 10px !important;
+                height: 100% !important;
+                align-items: stretch !important;
+            }
+            .day-column {
+                display: grid !important;
+                grid-template-rows: repeat(var(--rows, 6), minmax(0, var(--row-max, 40mm))) !important;
+                gap: var(--card-gap, 9px) !important;
+                height: 100% !important;
+                align-content: start !important;
+                padding-right: 10px !important;
+                border-right: 1.5px solid #cbd5e1 !important;
+            }
+            .day-column:last-child {
+                border-right: none !important;
+                padding-right: 0 !important;
+            }
+            .day-card {
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
                 page-break-inside: avoid !important;
             }
-            .sheet-banner { font-size: 16px !important; padding: 6px 10px !important; margin-bottom: 5px !important; }
-            .sheet-subbar { font-size: 12px !important; margin-bottom: 8px !important; padding-bottom: 4px !important; }
-            .sheet-body { grid-template-columns: 1fr 165px !important; gap: 10px !important; }
-            .days-columns { grid-template-columns: repeat(4, 1fr) !important; gap: 0 8px !important; }
-            .day-column { gap: 6px !important; padding-right: 8px !important; border-right: 1px solid #cbd5e1 !important; }
-            .day-column:last-child { border-right: none !important; padding-right: 0 !important; }
-            .day-card { page-break-inside: avoid !important; }
             .day-card.edited .day-card-date { background: #dbeafe !important; color: #0f2c59 !important; }
-            .day-card-date { font-size: 10px !important; padding: 2px 3px !important; margin-bottom: 2px !important; }
-            .day-line { font-size: 9.8px !important; padding: 1px 2px !important; line-height: 1.25 !important; }
-            .day-total { font-size: 9.8px !important; padding: 2px 2px 1.5px 2px !important; margin-top: 1.5px !important; line-height: 1.25 !important; }
-            .summary-col { border-left: 2px solid #0f2c59 !important; border-top: none !important; padding-left: 10px !important; padding-top: 0 !important; }
-            .summary-head { font-size: 10px !important; padding: 4px !important; margin-bottom: 5px !important; }
-            .summary-row { font-size: 9.8px !important; padding: 1.5px 1px !important; line-height: 1.3 !important; }
-            .simple-total-box { font-size: 15px !important; padding: 5px 2px !important; margin-top: 7px !important; }
+            .day-card-date {
+                font-size: var(--card-date-font, 13px) !important;
+                padding: 4.5px 4px !important;
+                margin-bottom: 4px !important;
+            }
+            .day-line {
+                font-size: var(--card-font, 12.5px) !important;
+                padding: var(--card-pad, 3px) 4px !important;
+                line-height: 1.3 !important;
+            }
+            .day-total {
+                font-size: var(--card-font, 12.5px) !important;
+                padding: 4px 4px 3px 4px !important;
+                margin-top: 3px !important;
+                line-height: 1.3 !important;
+            }
+            .summary-col {
+                display: flex !important;
+                flex-direction: column !important;
+                height: 100% !important;
+                border-left: 2px solid #0f2c59 !important;
+                border-top: none !important;
+                padding-left: 12px !important;
+                padding-top: 0 !important;
+            }
+            .summary-head {
+                font-size: 13px !important;
+                padding: 6px 4px !important;
+                margin-bottom: 8px !important;
+                flex-shrink: 0 !important;
+            }
+            #summaryList {
+                display: flex !important;
+                flex-direction: column !important;
+                gap: var(--sum-gap, 4px) !important;
+            }
+            .summary-row {
+                font-size: var(--sum-font, 12.5px) !important;
+                padding: var(--sum-pad, 3.5px) 2px !important;
+                line-height: 1.35 !important;
+            }
+            .simple-total-box {
+                font-size: 20px !important;
+                padding: 8px 4px !important;
+                margin-top: 12px !important;
+                flex-shrink: 0 !important;
+            }
         }
     </style>
 </head>
@@ -611,6 +698,52 @@
             `).join('');
         }
 
+        // ================= AUTO-FIT FULL A4 SCALE HELPER =================
+        function applyDynamicA4Sizing(totalDays, perCol) {
+            const sheet = document.getElementById('campSheet');
+            sheet.style.setProperty('--rows', perCol);
+
+            // Left 4 columns sizing to fill full A4 height
+            if (perCol <= 6) {
+                sheet.style.setProperty('--row-max', '40mm');
+                sheet.style.setProperty('--card-gap', '10px');
+                sheet.style.setProperty('--card-date-font', '13.5px');
+                sheet.style.setProperty('--card-font', '13px');
+                sheet.style.setProperty('--card-pad', '3.5px');
+            } else if (perCol === 7) {
+                sheet.style.setProperty('--row-max', '34mm');
+                sheet.style.setProperty('--card-gap', '8px');
+                sheet.style.setProperty('--card-date-font', '12.5px');
+                sheet.style.setProperty('--card-font', '12px');
+                sheet.style.setProperty('--card-pad', '2.5px');
+            } else {
+                sheet.style.setProperty('--row-max', '29.5mm');
+                sheet.style.setProperty('--card-gap', '6px');
+                sheet.style.setProperty('--card-date-font', '11.5px');
+                sheet.style.setProperty('--card-font', '11px');
+                sheet.style.setProperty('--card-pad', '2px');
+            }
+
+            // Right summary list sizing to fill full A4 height
+            if (totalDays <= 18) {
+                sheet.style.setProperty('--sum-font', '13.5px');
+                sheet.style.setProperty('--sum-pad', '5px');
+                sheet.style.setProperty('--sum-gap', '5px');
+            } else if (totalDays <= 23) {
+                sheet.style.setProperty('--sum-font', '13px');
+                sheet.style.setProperty('--sum-pad', '4.5px');
+                sheet.style.setProperty('--sum-gap', '4.5px');
+            } else if (totalDays <= 27) {
+                sheet.style.setProperty('--sum-font', '12px');
+                sheet.style.setProperty('--sum-pad', '3px');
+                sheet.style.setProperty('--sum-gap', '3px');
+            } else {
+                sheet.style.setProperty('--sum-font', '11.5px');
+                sheet.style.setProperty('--sum-pad', '2px');
+                sheet.style.setProperty('--sum-gap', '2px');
+            }
+        }
+
         // ================= GENERATE & RENDER CAMP SHEET =================
         function generateCampSheet() {
             if (!currentSession) return;
@@ -670,11 +803,11 @@
             let sumHtml = '';
             let grandTotal = 0;
 
-            // Split into 4 vertical columns (top-to-bottom order: 6, 7, 8, 9...)
             const numCols = 4;
             const perCol = Math.ceil(campDays.length / numCols);
-            let colsHtml = '';
+            applyDynamicA4Sizing(campDays.length, perCol);
 
+            let colsHtml = '';
             for (let c = 0; c < numCols; c++) {
                 const start = c * perCol;
                 const end = Math.min(start + perCol, campDays.length);
@@ -697,7 +830,6 @@
                 colsHtml += `<div class="day-column">${colCardsHtml}</div>`;
             }
 
-            // Right Date-Wise Summary
             campDays.forEach((item, idx) => {
                 const dayTotal = (parseFloat(item.da) || 0) + (parseFloat(item.ta) || 0);
                 grandTotal += dayTotal;
