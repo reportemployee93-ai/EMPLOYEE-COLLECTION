@@ -54,6 +54,40 @@
         }
         .input-group input:focus { border-color: #00d2ff; }
 
+        /* NEW MODE: Category Filter Tabs (ALL / REGULAR / MATURED) */
+        .filter-tabs {
+            display: none;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 15px;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 5px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .tab-btn {
+            padding: 9px 6px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.72);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.25s;
+            text-align: center;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(0, 210, 255, 0.3);
+        }
+        .tab-btn.active-mat {
+            background: linear-gradient(135deg, #f6d365, #fda085);
+            color: #1a202c;
+            box-shadow: 0 4px 12px rgba(253, 160, 133, 0.35);
+        }
+
         .search-box { position: relative; margin-bottom: 18px; }
         .search-box i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,0.55); }
         .search-box input {
@@ -85,6 +119,40 @@
             margin-bottom: 14px; font-size: 13px; color: rgba(255,255,255,0.8);
         }
         .acc-details span { font-weight: 600; color: #fff; }
+
+        /* NEW MODE: Enhanced Info Grid */
+        .new-info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .info-pill {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 8px;
+            padding: 7px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .info-pill small {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .info-pill strong {
+            font-size: 13px;
+            color: #fff;
+            font-weight: 600;
+        }
+        .info-pill.highlight strong {
+            color: #00d2ff;
+        }
+        .info-pill.amt-box strong {
+            color: #2ed573;
+        }
 
         .action-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
         .action-row select, .action-row input {
@@ -138,9 +206,16 @@
                 <input type="date" id="workDate" required>
             </div>
 
+            <!-- NEW MODE ONLY: ALL / REGULAR / MATURED TABS -->
+            <div class="filter-tabs" id="categoryTabs">
+                <button type="button" class="tab-btn active" id="tabALL" onclick="setCategoryFilter('ALL')">ALL (0)</button>
+                <button type="button" class="tab-btn" id="tabREGULAR" onclick="setCategoryFilter('REGULAR')">REGULAR (0)</button>
+                <button type="button" class="tab-btn" id="tabMATURED" onclick="setCategoryFilter('MATURED')">MATURED (0)</button>
+            </div>
+
             <div class="search-box">
                 <i class="fas fa-search"></i>
-                <input type="number" id="accSearch" placeholder="Search Account Number..." onkeyup="filterAccounts()">
+                <input type="text" id="accSearch" placeholder="Search Account Number..." onkeyup="filterAccounts()">
             </div>
 
             <div id="accountsContainer"></div>
@@ -164,6 +239,9 @@
         document.getElementById('workDate').value = today;
 
         let currentSession = null;
+        let reportEntryMode = 'OLD'; // Live controlled by Admin ('OLD' or 'NEW')
+        let activeCategory = 'ALL';  // 'ALL', 'REGULAR', 'MATURED'
+        let pendingAccountsList = [];
         let geoWatchId = null;
         let geoTimerId = null;
         let lastSavedCoords = null;
@@ -279,7 +357,7 @@
             }
         }
 
-        // ================= VERIFY SESSION & LOAD PENDING ACCOUNTS =================
+        // ================= VERIFY SESSION & LISTEN TO ADMIN MODE =================
         const sid = getSid();
         if (!sid) {
             window.location.href = 'index.html';
@@ -299,10 +377,32 @@
                 document.getElementById('mainPanel').style.display = 'block';
 
                 startAutoTracking(session);
+
+                // Live listener for Admin OLD / NEW Report Entry switch
+                db.ref('app_settings/report_entry_mode').on('value', (modeSnap) => {
+                    reportEntryMode = (modeSnap.val() || 'OLD').toUpperCase();
+                    applyModeUI();
+                    renderPendingAccounts();
+                });
+
                 loadPendingAccounts();
             }).catch(() => {
                 window.location.href = 'index.html';
             });
+        }
+
+        function applyModeUI() {
+            const tabsEl = document.getElementById('categoryTabs');
+            const searchEl = document.getElementById('accSearch');
+
+            if (reportEntryMode === 'NEW') {
+                tabsEl.style.display = 'grid';
+                searchEl.placeholder = 'Search Account Number or Vehicle No...';
+            } else {
+                tabsEl.style.display = 'none';
+                activeCategory = 'ALL';
+                searchEl.placeholder = 'Search Account Number...';
+            }
         }
 
         function loadPendingAccounts() {
@@ -312,8 +412,7 @@
 
             db.ref('assigned_accounts').once('value').then((snapshot) => {
                 const data = snapshot.val();
-                let html = '';
-                let count = 0;
+                pendingAccountsList = [];
 
                 if (data) {
                     for (let key in data) {
@@ -324,56 +423,118 @@
                             item.date && item.date.startsWith(selectedMonth) &&
                             (!item.status || item.status === "Pending")
                         ) {
-                            count++;
-                            const isMat = item.type === 'MATURED';
-                            const dType = isMat ? `MATURED (${item.maturedYear})` : 'REGULAR';
-                            const assignedAmt = parseFloat(item.amount) || 0;
-
-                            html += `
-                                <div class="account-card" id="card_${key}">
-                                    <div class="card-header">
-                                        <div class="acc-no">${item.accountNumber}</div>
-                                        <div class="acc-type ${isMat ? 'matured' : ''}">${dType}</div>
-                                    </div>
-                                    <div class="acc-details">
-                                        <div>Assign Date: <span>${formatDate(item.date)}</span></div>
-                                        <div>INS: <span>${item.ins}</span></div>
-                                        <div>Target: <span>Rs. ${formatINR(assignedAmt)}</span></div>
-                                    </div>
-                                    <div class="action-row">
-                                        <select id="status_${key}" onchange="handleStatusChange('${key}')">
-                                            <option value="">-- Status --</option>
-                                            <option value="LOCK">LOCK</option>
-                                            <option value="PCR">PCR</option>
-                                            <option value="QR">QR</option>
-                                            <option value="OP">OP</option>
-                                            <option value="SEIZING">SEIZING</option>
-                                        </select>
-                                        <input type="number" id="amt_${key}" placeholder="Collected Rs.">
-                                        <select id="seizeFlag_${key}" style="display:none;">
-                                            <option value="">YES / NO</option>
-                                            <option value="YES">YES</option>
-                                            <option value="NO">NO</option>
-                                        </select>
-                                        <select id="seizeBy_${key}" style="display:none;">
-                                            <option value="SELF">SELF</option>
-                                            <option value="OTHER">OTHER</option>
-                                        </select>
-                                    </div>
-                                    <div class="seize-note" id="seizeNote_${key}">
-                                        <i class="fas fa-info-circle"></i> Full amount (Rs. ${formatINR(assignedAmt)}) will be auto-recorded. Select <b>OTHER</b> if seized by another employee.
-                                    </div>
-                                    <button class="btn-update" id="btn_${key}" onclick="updateEntry('${key}', ${assignedAmt}, '${item.accountNumber}')">
-                                        Submit <i class="fas fa-check-circle"></i>
-                                    </button>
-                                </div>`;
+                            pendingAccountsList.push({ key, ...item });
                         }
                     }
                 }
-                container.innerHTML = count > 0
-                    ? html
-                    : `<div class="no-data">No pending accounts found for ${formatMonthLabel(selectedMonth)}.</div>`;
+                updateTabCounts();
+                renderPendingAccounts();
             });
+        }
+
+        function updateTabCounts() {
+            const total = pendingAccountsList.length;
+            const reg = pendingAccountsList.filter(a => a.type !== 'MATURED').length;
+            const mat = pendingAccountsList.filter(a => a.type === 'MATURED').length;
+
+            document.getElementById('tabALL').innerText = `ALL (${total})`;
+            document.getElementById('tabREGULAR').innerText = `REGULAR (${reg})`;
+            document.getElementById('tabMATURED').innerText = `MATURED (${mat})`;
+        }
+
+        function setCategoryFilter(cat) {
+            activeCategory = cat;
+            document.getElementById('tabALL').className = 'tab-btn' + (cat === 'ALL' ? ' active' : '');
+            document.getElementById('tabREGULAR').className = 'tab-btn' + (cat === 'REGULAR' ? ' active' : '');
+            document.getElementById('tabMATURED').className = 'tab-btn' + (cat === 'MATURED' ? ' active-mat' : '');
+            filterAccounts();
+        }
+
+        function renderPendingAccounts() {
+            const container = document.getElementById('accountsContainer');
+            const selectedMonth = currentSession.month;
+
+            if (!pendingAccountsList.length) {
+                container.innerHTML = `<div class="no-data">No pending accounts found for ${formatMonthLabel(selectedMonth)}.</div>`;
+                return;
+            }
+
+            let html = '';
+            pendingAccountsList.forEach(item => {
+                const key = item.key;
+                const isMat = item.type === 'MATURED';
+                const dType = isMat ? `MATURED (${item.maturedYear || '-'})` : 'REGULAR';
+                const assignedAmt = parseFloat(item.amount) || 0;
+                const vehNo = item.vehicleNumber ? item.vehicleNumber.toUpperCase() : '-';
+                const searchKey = `${item.accountNumber || ''} ${vehNo}`.toLowerCase();
+
+                const detailsBlock = (reportEntryMode === 'NEW')
+                    ? `
+                        <div class="new-info-grid">
+                            <div class="info-pill highlight">
+                                <small>Vehicle No</small>
+                                <strong>${vehNo}</strong>
+                            </div>
+                            <div class="info-pill">
+                                <small>Pending INS</small>
+                                <strong>${item.ins || '-'}</strong>
+                            </div>
+                            <div class="info-pill amt-box">
+                                <small>Pending Amount</small>
+                                <strong>Rs. ${formatINR(assignedAmt)}</strong>
+                            </div>
+                            <div class="info-pill">
+                                <small>Assign Date</small>
+                                <strong>${formatDate(item.date)}</strong>
+                            </div>
+                        </div>
+                    `
+                    : `
+                        <div class="acc-details">
+                            <div>Assign Date: <span>${formatDate(item.date)}</span></div>
+                            <div>INS: <span>${item.ins}</span></div>
+                            <div>Target: <span>Rs. ${formatINR(assignedAmt)}</span></div>
+                        </div>
+                    `;
+
+                html += `
+                    <div class="account-card" id="card_${key}" data-type="${isMat ? 'MATURED' : 'REGULAR'}" data-search="${searchKey}">
+                        <div class="card-header">
+                            <div class="acc-no">${item.accountNumber}</div>
+                            <div class="acc-type ${isMat ? 'matured' : ''}">${dType}</div>
+                        </div>
+                        ${detailsBlock}
+                        <div class="action-row">
+                            <select id="status_${key}" onchange="handleStatusChange('${key}')">
+                                <option value="">-- Status --</option>
+                                <option value="LOCK">LOCK</option>
+                                <option value="PCR">PCR</option>
+                                <option value="QR">QR</option>
+                                <option value="OP">OP</option>
+                                <option value="SEIZING">SEIZING</option>
+                            </select>
+                            <input type="number" id="amt_${key}" placeholder="Collected Rs.">
+                            <select id="seizeFlag_${key}" style="display:none;">
+                                <option value="">YES / NO</option>
+                                <option value="YES">YES</option>
+                                <option value="NO">NO</option>
+                            </select>
+                            <select id="seizeBy_${key}" style="display:none;">
+                                <option value="SELF">SELF</option>
+                                <option value="OTHER">OTHER</option>
+                            </select>
+                        </div>
+                        <div class="seize-note" id="seizeNote_${key}">
+                            <i class="fas fa-info-circle"></i> Full amount (Rs. ${formatINR(assignedAmt)}) will be auto-recorded. Select <b>OTHER</b> if seized by another employee.
+                        </div>
+                        <button class="btn-update" id="btn_${key}" onclick="updateEntry('${key}', ${assignedAmt}, '${item.accountNumber}')">
+                            Submit <i class="fas fa-check-circle"></i>
+                        </button>
+                    </div>`;
+            });
+
+            container.innerHTML = html;
+            filterAccounts();
         }
 
         function handleStatusChange(key) {
@@ -400,9 +561,13 @@
         }
 
         function filterAccounts() {
-            const term = document.getElementById('accSearch').value.toLowerCase();
+            const term = (document.getElementById('accSearch').value || '').trim().toLowerCase();
             document.querySelectorAll('.account-card').forEach(c => {
-                c.style.display = c.querySelector('.acc-no').innerText.toLowerCase().includes(term) ? 'block' : 'none';
+                const cardType = c.getAttribute('data-type');
+                const searchData = c.getAttribute('data-search') || '';
+                const matchesCat = (reportEntryMode === 'OLD' || activeCategory === 'ALL' || cardType === activeCategory);
+                const matchesSearch = !term || searchData.includes(term);
+                c.style.display = (matchesCat && matchesSearch) ? 'block' : 'none';
             });
         }
 
@@ -438,7 +603,17 @@
             try {
                 await db.ref('assigned_accounts/' + key).update(updatePayload);
                 await captureEntryLocation(currentSession, `A/C ${accNo} (${st})`);
-                document.getElementById(`card_${key}`).style.display = 'none';
+
+                // Remove from local array & refresh counts
+                pendingAccountsList = pendingAccountsList.filter(a => a.key !== key);
+                updateTabCounts();
+                const cardEl = document.getElementById(`card_${key}`);
+                if (cardEl) cardEl.remove();
+
+                if (!pendingAccountsList.length) {
+                    document.getElementById('accountsContainer').innerHTML =
+                        `<div class="no-data">No pending accounts found for ${formatMonthLabel(currentSession.month)}.</div>`;
+                }
             } catch (e) {
                 alert("Error: " + e.message);
                 btn.innerHTML = 'Submit <i class="fas fa-check-circle"></i>';
