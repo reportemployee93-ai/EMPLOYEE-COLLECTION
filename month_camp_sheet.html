@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal - Month Camp Sheet</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: white;
+            display: flex; flex-direction: column; align-items: center; padding: 20px 15px;
+        }
+        .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
+        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+
+        .container { position: relative; z-index: 1; width: 100%; max-width: 980px; display: flex; flex-direction: column; gap: 18px; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 22px 20px; border-radius: 18px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .page-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
+        }
+        .page-header-left { display: flex; align-items: center; }
+        .back-icon { font-size: 20px; color: #00d2ff; cursor: pointer; margin-right: 14px; transition: 0.3s; }
+        .back-icon:hover { transform: translateX(-4px); }
+        .page-header h3 { font-size: 18px; font-weight: 600; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+        .input-group { display: flex; flex-direction: column; gap: 6px; }
+        .input-group label { font-size: 11.5px; color: rgba(255,255,255,0.75); font-weight: 500; text-transform: uppercase; }
+        .input-group input {
+            width: 100%; padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 9px; color: #fff; outline: none; font-size: 14px;
+        }
+        .input-group input:focus { border-color: #00d2ff; }
+
+        /* Holidays Multi-Date Picker */
+        .holiday-box {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px dashed rgba(0, 210, 255, 0.35);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 16px;
+        }
+        .holiday-row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+        .holiday-row .input-group { flex: 1; min-width: 180px; }
+        .btn-add-holiday {
+            padding: 10px 16px; height: 42px;
+            background: rgba(255, 107, 107, 0.2);
+            border: 1px solid rgba(255, 107, 107, 0.5);
+            color: #ff6b6b; border-radius: 9px; font-size: 13px; font-weight: 600;
+            cursor: pointer; transition: 0.3s; white-space: nowrap;
+        }
+        .btn-add-holiday:hover { background: #ff6b6b; color: #fff; }
+
+        .holiday-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .holiday-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: rgba(255, 107, 107, 0.16); border: 1px solid rgba(255, 107, 107, 0.4);
+            color: #ffb8b8; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;
+        }
+        .holiday-chip i { cursor: pointer; color: #ff6b6b; font-size: 13px; }
+        .holiday-chip i:hover { color: #fff; }
+        .holiday-hint { font-size: 11px; color: rgba(255,255,255,0.55); margin-top: 6px; }
+
+        .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
+        .btn-primary {
+            flex: 1; min-width: 140px; padding: 12px;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            border: none; border-radius: 10px; color: #fff;
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 210, 255, 0.3); }
+        .print-btn { background: linear-gradient(135deg, #f6d365, #fda085); display: none; }
+        .print-btn:hover { box-shadow: 0 8px 20px rgba(253, 160, 133, 0.35); }
+
+        .edit-tip {
+            display: none; text-align: center; font-size: 12px; color: #f6d365;
+            background: rgba(246, 211, 101, 0.1); border: 1px dashed rgba(246, 211, 101, 0.35);
+            padding: 8px 12px; border-radius: 8px;
+        }
+
+        .loading-box { text-align: center; padding: 35px 10px; color: rgba(255,255,255,0.7); font-size: 14px; }
+
+        /* ================= CAMP EXPENSE PRINT SHEET ================= */
+        #campSheet {
+            display: none;
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 10px;
+            padding: 20px 22px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            font-family: Arial, 'Segoe UI', sans-serif;
+        }
+        #campSheet * { font-family: Arial, 'Segoe UI', sans-serif; }
+
+        .sheet-banner {
+            background: #dbeafe;
+            color: #0f2c59;
+            text-align: center;
+            font-size: 20px;
+            font-weight: 800;
+            padding: 8px 12px;
+            border-radius: 6px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .sheet-subbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f2c59;
+            padding: 2px 4px 6px 4px;
+            border-bottom: 2px solid #0f2c59;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .sheet-body {
+            display: grid;
+            grid-template-columns: 1fr 205px;
+            gap: 14px;
+            align-items: start;
+        }
+
+        /* Left 4-Column Continuous Grid */
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px 12px;
+        }
+
+        .day-card {
+            border-right: 1px solid #cbd5e1;
+            padding-right: 10px;
+            cursor: pointer;
+            transition: background 0.2s;
+            border-radius: 4px;
+        }
+        .day-card:hover {
+            background: #eff6ff;
+        }
+        .day-card:nth-child(4n) {
+            border-right: none;
+            padding-right: 0;
+        }
+        .day-card-date {
+            background: #dbeafe;
+            color: #0f2c59;
+            font-size: 11.5px;
+            font-weight: 800;
+            text-align: center;
+            padding: 3px 4px;
+            border-radius: 3px;
+            margin-bottom: 4px;
+        }
+        .day-card.edited .day-card-date {
+            background: #fef08a;
+            color: #713f12;
+        }
+        .day-line {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #0f172a;
+            padding: 1.5px 4px;
+            font-variant-numeric: tabular-nums;
+        }
+        .day-total {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #0f2c59;
+            padding: 3px 4px 2px 4px;
+            margin-top: 2px;
+            border-top: 1px solid #0f2c59;
+            border-bottom: 1px dashed #64748b;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Right Date-Wise Summary Column */
+        .summary-col {
+            border-left: 2px solid #0f2c59;
+            padding-left: 12px;
+        }
+        .summary-head {
+            background: #0f2c59;
+            color: #ffffff;
+            text-align: center;
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 5px 6px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #0f172a;
+            padding: 2px 2px;
+            cursor: pointer;
+            font-variant-numeric: tabular-nums;
+        }
+        .summary-row:hover {
+            background: #eff6ff;
+            border-radius: 3px;
+        }
+
+        /* Simple Total Amount Block (No 'Grand Total' Text) */
+        .simple-total-box {
+            margin-top: 10px;
+            text-align: center;
+            border-top: 2px solid #0f2c59;
+            border-bottom: 2px solid #0f2c59;
+            padding: 6px 4px;
+            font-size: 18px;
+            font-weight: 800;
+            color: #0f2c59;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Edit Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(4px);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+        }
+        .modal-card {
+            background: #1a2f38;
+            border: 1px solid rgba(0, 210, 255, 0.35);
+            border-radius: 16px;
+            padding: 22px 20px;
+            width: 100%;
+            max-width: 360px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+        }
+        .modal-card h4 {
+            font-size: 16px; color: #00d2ff; margin-bottom: 14px;
+            border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;
+        }
+        .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
+        .btn-cancel {
+            flex: 1; padding: 10px; background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 8px;
+            color: #fff; font-weight: 600; cursor: pointer;
+        }
+        .btn-save-edit {
+            flex: 1; padding: 10px; background: linear-gradient(135deg, #2ed573, #27ae60);
+            border: none; border-radius: 8px; color: #fff; font-weight: 600; cursor: pointer;
+        }
+
+        @media (max-width: 760px) {
+            .sheet-body { grid-template-columns: 1fr; }
+            .days-grid { grid-template-columns: repeat(2, 1fr); }
+            .summary-col { border-left: none; border-top: 2px solid #0f2c59; padding-left: 0; padding-top: 12px; }
+        }
+
+        /* ================= SINGLE-PAGE A4 PORTRAIT PRINT STYLES ================= */
+        @media print {
+            @page { margin: 7mm; size: A4 portrait; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+            .circle, #topControlPanel, #loadingPanel, .edit-tip, .modal-overlay { display: none !important; }
+            .container { max-width: 100% !important; gap: 0 !important; }
+            #campSheet {
+                display: block !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .sheet-banner { font-size: 16px !important; padding: 6px 10px !important; margin-bottom: 6px !important; }
+            .sheet-subbar { font-size: 12px !important; margin-bottom: 8px !important; padding-bottom: 4px !important; }
+            .sheet-body { grid-template-columns: 1fr 175px !important; gap: 10px !important; }
+            .days-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 7px 9px !important; }
+            .day-card { padding-right: 8px !important; border-right: 1px solid #cbd5e1 !important; }
+            .day-card:nth-child(4n) { border-right: none !important; padding-right: 0 !important; }
+            .day-card.edited .day-card-date { background: #dbeafe !important; color: #0f2c59 !important; }
+            .day-card-date { font-size: 10px !important; padding: 2px !important; margin-bottom: 2px !important; }
+            .day-line, .day-total { font-size: 10px !important; padding: 1px 2px !important; }
+            .summary-col { border-left: 2px solid #0f2c59 !important; border-top: none !important; padding-left: 10px !important; padding-top: 0 !important; }
+            .summary-head { font-size: 10px !important; padding: 4px !important; margin-bottom: 5px !important; }
+            .summary-row { font-size: 10px !important; padding: 1.5px 2px !important; }
+            .simple-total-box { font-size: 15px !important; padding: 5px 2px !important; margin-top: 8px !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+
+    <div class="container">
+        <div class="glass-panel" id="loadingPanel">
+            <div class="loading-box"><i class="fas fa-spinner fa-spin"></i> Loading Month Camp Sheet...</div>
+        </div>
+
+        <div class="glass-panel" id="topControlPanel" style="display:none;">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <i class="fas fa-arrow-left back-icon" onclick="navTo('dashboard.html')"></i>
+                    <h3>Month - Camp - Sheet</h3>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="input-group">
+                    <label>From Date</label>
+                    <input type="date" id="fromDate" required>
+                </div>
+                <div class="input-group">
+                    <label>To Date</label>
+                    <input type="date" id="toDate" required>
+                </div>
+                <div class="input-group">
+                    <label>DA Value (Rs.)</label>
+                    <input type="number" id="daValue" placeholder="Ex: 180" value="180" required>
+                </div>
+                <div class="input-group">
+                    <label>TA Value (Rs.)</label>
+                    <input type="number" id="taValue" placeholder="Ex: 220" value="220" required>
+                </div>
+            </div>
+
+            <!-- Multi-Date Holidays Picker -->
+            <div class="holiday-box">
+                <div class="holiday-row">
+                    <div class="input-group">
+                        <label><i class="fas fa-calendar-times"></i> Holidays (Select Multiple Dates)</label>
+                        <input type="date" id="holidayPicker">
+                    </div>
+                    <button type="button" class="btn-add-holiday" onclick="addHoliday()">
+                        <i class="fas fa-plus"></i> Add Holiday
+                    </button>
+                </div>
+                <div class="holiday-chips" id="holidayChips"></div>
+                <div class="holiday-hint">Selected holidays will be skipped automatically without leaving any blank gap.</div>
+            </div>
+
+            <div class="btn-group">
+                <button onclick="generateCampSheet()" class="btn-primary">
+                    <i class="fas fa-check-circle"></i> Submit / Generate
+                </button>
+                <button onclick="window.print()" class="btn-primary print-btn" id="printBtn">
+                    <i class="fas fa-print"></i> Print Sheet
+                </button>
+            </div>
+        </div>
+
+        <div class="edit-tip" id="editTip">
+            <i class="fas fa-hand-pointer"></i> Tap any Date block or Summary row below to manually edit DA / TA for that day.
+        </div>
+
+        <!-- PRINTABLE CAMP EXPENSE SHEET -->
+        <div id="campSheet">
+            <div class="sheet-banner" id="sheetBanner">NAME - BRANCH CAMP EXPENSES</div>
+            <div class="sheet-subbar">
+                <span id="sheetBranchLeft">BRANCH</span>
+                <span id="sheetToDateRight">DD/MM/YYYY</span>
+            </div>
+
+            <div class="sheet-body">
+                <!-- Left 4-Column Continuous Grid -->
+                <div class="days-grid" id="daysGrid"></div>
+
+                <!-- Right Date-Wise Summary -->
+                <div class="summary-col">
+                    <div class="summary-head">DATE-WISE SUMMARY</div>
+                    <div id="summaryList"></div>
+                    <div class="simple-total-box" id="simpleTotalBox">0/-</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MANUAL EDIT MODAL -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal-card">
+            <h4><i class="fas fa-edit"></i> Edit Date: <span id="editModalDate"></span></h4>
+            <input type="hidden" id="editIndex">
+            <div class="input-group" style="margin-bottom:12px;">
+                <label>DA Amount (Rs.)</label>
+                <input type="number" id="editDaInput" required>
+            </div>
+            <div class="input-group">
+                <label>TA Amount (Rs.)</label>
+                <input type="number" id="editTaInput" required>
+            </div>
+            <div class="modal-btns">
+                <button type="button" class="btn-cancel" onclick="closeEditModal()">Cancel</button>
+                <button type="button" class="btn-save-edit" onclick="saveDayEdit()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
+            authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
+            databaseURL: "https://sri-vishnu-priya-finance-c591f-default-rtdb.firebaseio.com",
+            projectId: "sri-vishnu-priya-finance-c591f",
+            storageBucket: "sri-vishnu-priya-finance-c591f.firebasestorage.app",
+            messagingSenderId: "184676228358",
+            appId: "1:184676228358:web:c2b32b68debeeadadfd287"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentSession = null;
+        let holidaysSet = new Set();
+        let campDays = [];
+        let geoWatchId = null;
+        let geoTimerId = null;
+        let lastSavedCoords = null;
+
+        function safeKey(str) {
+            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        function formatDateSlash(dStr) {
+            if (!dStr) return '';
+            const p = dStr.split('-');
+            return `${p[2]}/${p[1]}/${p[0]}`;
+        }
+
+        function formatINR(val) {
+            return (parseFloat(val) || 0).toLocaleString('en-IN');
+        }
+
+        function getSid() {
+            return new URLSearchParams(window.location.search).get('sid');
+        }
+
+        function navTo(page) {
+            const sid = getSid();
+            window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
+        }
+
+        // Default From/To dates based on current month
+        function setDefaultMonthDates(ym) {
+            const now = new Date();
+            const year = ym ? parseInt(ym.split('-')[0], 10) : now.getFullYear();
+            const month = ym ? parseInt(ym.split('-')[1], 10) : (now.getMonth() + 1);
+            const firstDay = `${year}-${String(month).padStart(2, '0')}-01`;
+            const lastDateObj = new Date(year, month, 0);
+            const lastDay = `${year}-${String(month).padStart(2, '0')}-${String(lastDateObj.getDate()).padStart(2, '0')}`;
+            document.getElementById('fromDate').value = firstDay;
+            document.getElementById('toDate').value = lastDay;
+        }
+
+        // ================= AUTO LOCATION TRACKING (KM & MINUTES) =================
+        function getDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function pushLocation(session, lat, lng, accuracy, reason, note) {
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const payload = {
+                branch: session.branch,
+                executive: session.executive,
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lng.toFixed(6)),
+                accuracy: Math.round(accuracy || 0),
+                reason: reason,
+                note: note || '',
+                date: todayStr,
+                time: timeStr,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            const basePath = `employee_locations/${safeKey(session.branch)}/${safeKey(session.executive)}`;
+            lastSavedCoords = { lat, lng };
+            db.ref(`${basePath}/latest`).set(payload);
+            db.ref(`${basePath}/history/${todayStr}`).push(payload);
+        }
+
+        function startAutoTracking(session) {
+            if (!navigator.geolocation || !session) return;
+            const mode = (session.trackMode || 'KM').toUpperCase();
+            const val = parseFloat(session.trackValue) || (mode === 'MINUTES' ? 5 : 1);
+
+            if (mode === 'KM') {
+                geoWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        const { latitude, longitude, accuracy } = pos.coords;
+                        if (!lastSavedCoords) { lastSavedCoords = { lat: latitude, lng: longitude }; return; }
+                        const dist = getDistanceKm(lastSavedCoords.lat, lastSavedCoords.lng, latitude, longitude);
+                        if (dist >= val) pushLocation(session, latitude, longitude, accuracy, 'AUTO_KM', `Moved ${dist.toFixed(2)} KM`);
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+            } else if (mode === 'MINUTES') {
+                geoTimerId = setInterval(() => {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'AUTO_MINUTES', `Every ${val} min`),
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+                    );
+                }, Math.max(1, val) * 60 * 1000);
+            }
+        }
+
+        // ================= VERIFY FIREBASE SESSION =================
+        const sid = getSid();
+        if (!sid) {
+            window.location.href = 'index.html';
+        } else {
+            db.ref('active_sessions/' + sid).once('value').then((snap) => {
+                const session = snap.val();
+                if (!session || !session.executive || !session.branch) {
+                    alert("Session expired. Please login again.");
+                    window.location.href = 'index.html';
+                    return;
+                }
+                currentSession = session;
+                setDefaultMonthDates(session.month);
+
+                document.getElementById('loadingPanel').style.display = 'none';
+                document.getElementById('topControlPanel').style.display = 'block';
+
+                startAutoTracking(session);
+            }).catch(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        // ================= HOLIDAYS MULTI-DATE LOGIC =================
+        function addHoliday() {
+            const val = document.getElementById('holidayPicker').value;
+            if (!val) return alert("Please select a holiday date!");
+            holidaysSet.add(val);
+            document.getElementById('holidayPicker').value = '';
+            renderHolidayChips();
+        }
+
+        function removeHoliday(dStr) {
+            holidaysSet.delete(dStr);
+            renderHolidayChips();
+        }
+
+        function renderHolidayChips() {
+            const container = document.getElementById('holidayChips');
+            const sorted = Array.from(holidaysSet).sort();
+            if (sorted.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            container.innerHTML = sorted.map(d => `
+                <span class="holiday-chip">
+                    ${formatDateSlash(d)}
+                    <i class="fas fa-times-circle" onclick="removeHoliday('${d}')"></i>
+                </span>
+            `).join('');
+        }
+
+        // ================= GENERATE & RENDER CAMP SHEET =================
+        function generateCampSheet() {
+            if (!currentSession) return;
+            const fromStr = document.getElementById('fromDate').value;
+            const toStr = document.getElementById('toDate').value;
+            const da = parseFloat(document.getElementById('daValue').value) || 0;
+            const ta = parseFloat(document.getElementById('taValue').value) || 0;
+
+            if (!fromStr || !toStr) return alert("Please select From Date and To Date!");
+            if (fromStr > toStr) return alert("From Date cannot be after To Date!");
+
+            campDays = [];
+            let cur = new Date(fromStr + 'T00:00:00');
+            const end = new Date(toStr + 'T00:00:00');
+
+            while (cur <= end) {
+                const y = cur.getFullYear();
+                const m = String(cur.getMonth() + 1).padStart(2, '0');
+                const d = String(cur.getDate()).padStart(2, '0');
+                const iso = `${y}-${m}-${d}`;
+
+                // Skip holidays without leaving any gap
+                if (!holidaysSet.has(iso)) {
+                    campDays.push({
+                        date: iso,
+                        da: da,
+                        ta: ta,
+                        edited: false
+                    });
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+
+            if (campDays.length === 0) {
+                alert("All dates in this range are marked as holidays!");
+                return;
+            }
+
+            const exec = currentSession.executive.toUpperCase();
+            const branch = currentSession.branch.toUpperCase();
+            const toDateFormatted = formatDateSlash(toStr);
+
+            document.getElementById('sheetBanner').innerText = `${exec} - ${branch} CAMP EXPENSES`;
+            document.getElementById('sheetBranchLeft').innerText = branch;
+            document.getElementById('sheetToDateRight').innerText = toDateFormatted;
+            document.title = `${exec} - ${branch} CAMP EXPENSES (${toDateFormatted})`;
+
+            renderCampSheet();
+            document.getElementById('campSheet').style.display = 'block';
+            document.getElementById('editTip').style.display = 'block';
+            document.getElementById('printBtn').style.display = 'block';
+            document.getElementById('campSheet').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function renderCampSheet() {
+            const grid = document.getElementById('daysGrid');
+            const sumList = document.getElementById('summaryList');
+            let gridHtml = '';
+            let sumHtml = '';
+            let grandTotal = 0;
+
+            campDays.forEach((item, idx) => {
+                const dayTotal = (parseFloat(item.da) || 0) + (parseFloat(item.ta) || 0);
+                grandTotal += dayTotal;
+                const dSlash = formatDateSlash(item.date);
+
+                gridHtml += `
+                    <div class="day-card ${item.edited ? 'edited' : ''}" onclick="openEditModal(${idx})" title="Click to edit DA/TA">
+                        <div class="day-card-date">${dSlash}</div>
+                        <div class="day-line"><span>DA</span><span>₹${formatINR(item.da)}</span></div>
+                        <div class="day-line"><span>TA</span><span>₹${formatINR(item.ta)}</span></div>
+                        <div class="day-total"><span>TOTAL</span><span>₹${formatINR(dayTotal)}</span></div>
+                    </div>
+                `;
+
+                sumHtml += `
+                    <div class="summary-row" onclick="openEditModal(${idx})" title="Click to edit DA/TA">
+                        <span>${dSlash}</span>
+                        <span>-</span>
+                        <span>₹${formatINR(dayTotal)}</span>
+                    </div>
+                `;
+            });
+
+            grid.innerHTML = gridHtml;
+            sumList.innerHTML = sumHtml;
+            document.getElementById('simpleTotalBox').innerText = `${formatINR(grandTotal)}/-`;
+        }
+
+        // ================= CLICK-TO-EDIT MODAL =================
+        function openEditModal(idx) {
+            const item = campDays[idx];
+            if (!item) return;
+            document.getElementById('editIndex').value = idx;
+            document.getElementById('editModalDate').innerText = formatDateSlash(item.date);
+            document.getElementById('editDaInput').value = item.da;
+            document.getElementById('editTaInput').value = item.ta;
+            document.getElementById('editModal').style.display = 'flex';
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        function saveDayEdit() {
+            const idx = parseInt(document.getElementById('editIndex').value, 10);
+            if (isNaN(idx) || !campDays[idx]) return;
+            campDays[idx].da = parseFloat(document.getElementById('editDaInput').value) || 0;
+            campDays[idx].ta = parseFloat(document.getElementById('editTaInput').value) || 0;
+            campDays[idx].edited = true;
+            closeEditModal();
+            renderCampSheet();
+        }
+    </script>
+</body>
+</html>
