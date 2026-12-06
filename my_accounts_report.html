@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal - My Accounts Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: white;
+            display: flex; flex-direction: column; align-items: center; padding: 20px 15px;
+        }
+        .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
+        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+
+        .container { position: relative; z-index: 1; width: 100%; max-width: 960px; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 24px 20px; border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .page-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
+        }
+        .page-header-left { display: flex; align-items: center; }
+        .back-icon { font-size: 20px; color: #00d2ff; cursor: pointer; margin-right: 14px; transition: 0.3s; }
+        .back-icon:hover { transform: translateX(-4px); }
+        .page-header h3 { font-size: 18px; font-weight: 600; }
+        .active-month-badge {
+            font-size: 11px; font-weight: 600;
+            background: rgba(0, 210, 255, 0.15); color: #00d2ff;
+            padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(0, 210, 255, 0.3);
+        }
+
+        .btn-group { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+        .btn-primary {
+            flex: 1; min-width: 140px; padding: 12px;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            border: none; border-radius: 10px; color: #fff;
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 210, 255, 0.3); }
+        .print-btn { background: linear-gradient(135deg, #f6d365, #fda085); display: none; }
+        .print-btn:hover { box-shadow: 0 8px 20px rgba(253, 160, 133, 0.35); }
+
+        .section-title {
+            font-size: 15px; font-weight: 600; margin: 16px 0 10px 0;
+            color: #00d2ff; text-transform: uppercase;
+            border-bottom: 1px dashed rgba(255,255,255,0.2); padding-bottom: 5px;
+        }
+        .section-title.matured { color: #f6d365; }
+
+        .ar-cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .stat-card {
+            background: rgba(0,0,0,0.18); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px; padding: 12px 8px; text-align: center;
+        }
+        .stat-card h4 { font-size: 10.5px; color: rgba(255,255,255,0.65); text-transform: uppercase; margin-bottom: 4px; }
+        .stat-card h2 { font-size: 20px; font-weight: 600; color: #fff; }
+        .card-assigned h2 { color: #00d2ff; }
+        .card-completed h2 { color: #2ed573; }
+        .card-balance h2 { color: #ff6b6b; }
+
+        .table-container { overflow-x: auto; background: rgba(0,0,0,0.14); border-radius: 10px; margin-bottom: 18px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        th { font-size: 11px; color: rgba(255,255,255,0.75); text-transform: uppercase; background: rgba(255,255,255,0.08); }
+        td { font-size: 12.5px; }
+        .summary-title { font-size: 13.5px; color: #f6d365; font-weight: 600; margin: 14px 0 8px 0; text-transform: uppercase; }
+        .summary-table th { background: rgba(0, 210, 255, 0.15); color: #00d2ff; }
+        .grand-total-row td {
+            font-weight: 700; background: rgba(46, 213, 115, 0.14);
+            color: #2ed573; border-top: 2px solid rgba(46, 213, 115, 0.35);
+        }
+
+        .report-section { display: none; }
+        .print-only { display: none; }
+        .loading-box { text-align: center; padding: 40px 10px; color: rgba(255,255,255,0.7); font-size: 14px; }
+
+        /* ================= CLEAN 2-COLUMN 1-PAGE A4 PRINT STYLES ================= */
+        @media print {
+            @page { margin: 8mm; size: A4 portrait; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: #fff !important; color: #0f172a !important; padding: 0; margin: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+            .circle, .page-header, .btn-group, .screen-only { display: none !important; }
+            .print-only { display: block !important; }
+
+            .glass-panel { background: none !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+            .container { max-width: 100%; }
+
+            .print-header {
+                display: flex !important; justify-content: space-between; align-items: center;
+                background: #f1f5f9 !important;
+                border-top: 2px solid #0f172a; border-bottom: 2px solid #0f172a;
+                padding: 6px 10px; margin-bottom: 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #0f172a;
+            }
+            .print-badge {
+                border: 1.5px solid #0f172a; background: #fff !important; color: #0f172a;
+                padding: 2px 10px; border-radius: 3px; font-weight: 800; font-size: 10px; letter-spacing: 0.5px;
+            }
+
+            .section-title { display: none !important; }
+            .ar-cards-grid { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; margin-bottom: 8px !important; }
+            .stat-card { border: 1px solid #475569 !important; background: #f8fafc !important; border-radius: 3px !important; padding: 5px 4px !important; }
+            .stat-card h4 { color: #334155 !important; font-size: 8.5px !important; margin-bottom: 2px !important; font-weight: 700; }
+            .stat-card h2 { color: #0f172a !important; font-size: 14px !important; font-weight: 800; }
+
+            .print-two-col { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; margin-bottom: 10px; }
+            .table-container { background: transparent !important; border-radius: 0 !important; margin-bottom: 0 !important; overflow: visible !important; }
+            table { width: 100%; border-collapse: collapse; border: 1.5px solid #0f172a !important; background: transparent; }
+            th, td {
+                border: 1px solid #94a3b8 !important; color: #0f172a !important; padding: 3px 6px !important;
+                font-size: 10px !important; line-height: 1.25; font-variant-numeric: tabular-nums;
+            }
+            th { background: #e2e8f0 !important; font-weight: 700; border-bottom: 1.5px solid #0f172a !important; text-align: center; }
+            .print-two-col td { text-align: center; }
+            .print-two-col td.acc-col { font-weight: 600; }
+            .print-two-col td.amt-col { text-align: right; font-weight: 600; padding-right: 8px !important; }
+            tbody tr:nth-child(even) { background: #f8fafc !important; }
+
+            .summary-wrapper { page-break-inside: avoid; margin: 10px auto 0 auto; width: 68%; }
+            .summary-title { font-size: 10.5px !important; color: #0f172a !important; margin: 0 0 4px 0 !important; font-weight: 800; text-align: center; }
+            .summary-table th, .summary-table td { text-align: center; padding: 4px 8px !important; font-size: 10.5px !important; }
+            .grand-total-row td {
+                background: #e2e8f0 !important; color: #0f172a !important; font-weight: 800 !important;
+                border-top: 2px solid #0f172a !important;
+            }
+            .page-break { page-break-before: always; }
+        }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+
+    <div class="container">
+        <div class="glass-panel" id="loadingPanel">
+            <div class="loading-box"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+        </div>
+
+        <div class="glass-panel" id="mainPanel" style="display:none;">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <i class="fas fa-arrow-left back-icon" onclick="navTo('dashboard.html')"></i>
+                    <h3>My Accounts Report</h3>
+                </div>
+                <span class="active-month-badge" id="badgeAssignMonth"></span>
+            </div>
+
+            <div class="btn-group">
+                <button onclick="fetchMyAssignReport()" class="btn-primary" id="searchReportBtn">
+                    <i class="fas fa-download"></i> Load My Accounts
+                </button>
+                <button onclick="window.print()" class="btn-primary print-btn" id="printReportBtn">
+                    <i class="fas fa-print"></i> Print Report
+                </button>
+            </div>
+
+            <!-- REGULAR SECTION -->
+            <div class="report-section" id="arRegularSection">
+                <div class="print-only print-header">
+                    <div>Executive: <span id="arPrintExecReg"></span></div>
+                    <div>ASSIGN ACCOUNTS (<span id="arPrintMonthReg"></span>)</div>
+                    <div class="print-badge">REGULAR</div>
+                </div>
+                <div class="section-title">Regular Accounts</div>
+                <div class="ar-cards-grid">
+                    <div class="stat-card card-assigned"><h4>Assigned</h4><h2 id="arRegAssign">0</h2></div>
+                    <div class="stat-card card-completed"><h4>Completed</h4><h2 id="arRegComp">0</h2></div>
+                    <div class="stat-card card-balance"><h4>Remaining</h4><h2 id="arRegBal">0</h2></div>
+                </div>
+                <div class="screen-only table-container">
+                    <table>
+                        <thead><tr><th>S.No</th><th>A/C Number</th><th>INS</th><th>Amount (Rs.)</th><th>Date</th></tr></thead>
+                        <tbody id="arRegTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="print-only print-two-col" id="arRegPrintGrid"></div>
+
+                <div class="summary-wrapper">
+                    <div class="summary-title">REGULAR SUMMARY</div>
+                    <div class="table-container">
+                        <table class="summary-table">
+                            <thead><tr><th>INSTALLMENTS</th><th>NO. OF ACCOUNTS</th><th>AMOUNT</th></tr></thead>
+                            <tbody id="arRegSummaryBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MATURED SECTION -->
+            <div class="report-section" id="arMaturedSection">
+                <div class="print-only print-header">
+                    <div>Executive: <span id="arPrintExecMat"></span></div>
+                    <div>ASSIGN ACCOUNTS (<span id="arPrintMonthMat"></span>)</div>
+                    <div class="print-badge">MATURED</div>
+                </div>
+                <div class="section-title matured">Matured Accounts</div>
+                <div class="ar-cards-grid">
+                    <div class="stat-card card-assigned"><h4>Assigned</h4><h2 id="arMatAssign">0</h2></div>
+                    <div class="stat-card card-completed"><h4>Completed</h4><h2 id="arMatComp">0</h2></div>
+                    <div class="stat-card card-balance"><h4>Remaining</h4><h2 id="arMatBal">0</h2></div>
+                </div>
+                <div class="screen-only table-container">
+                    <table>
+                        <thead><tr><th>S.No</th><th>A/C Number</th><th>Matured Year</th><th>INS</th><th>Amount (Rs.)</th><th>Date</th></tr></thead>
+                        <tbody id="arMatTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="print-only print-two-col" id="arMatPrintGrid"></div>
+
+                <div class="summary-wrapper">
+                    <div class="summary-title">MATURED SUMMARY</div>
+                    <div class="table-container">
+                        <table class="summary-table">
+                            <thead><tr><th>YEAR OF MATURED</th><th>NO. OF ACCOUNTS</th><th>AMOUNT</th></tr></thead>
+                            <tbody id="arMatSummaryBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
+            authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
+            databaseURL: "https://sri-vishnu-priya-finance-c591f-default-rtdb.firebaseio.com",
+            projectId: "sri-vishnu-priya-finance-c591f",
+            storageBucket: "sri-vishnu-priya-finance-c591f.firebasestorage.app",
+            messagingSenderId: "184676228358",
+            appId: "1:184676228358:web:c2b32b68debeeadadfd287"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentSession = null;
+        let geoWatchId = null;
+        let geoTimerId = null;
+        let lastSavedCoords = null;
+
+        function safeKey(str) {
+            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        function getCurrentMonth() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatMonthLabel(ym) {
+            if (!ym) return "";
+            const [y, m] = ym.split('-');
+            const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+            return `${months[parseInt(m, 10) - 1]} ${y}`;
+        }
+
+        function formatMonthNumeric(ym) {
+            if (!ym) return "";
+            const [y, m] = ym.split('-');
+            return `${m}/${y}`;
+        }
+
+        function formatINR(val) {
+            return (parseFloat(val) || 0).toLocaleString('en-IN');
+        }
+
+        function toPoints(amount) {
+            return (parseFloat(amount || 0) / 100000).toFixed(2);
+        }
+
+        function sortInsKeys(a, b) {
+            return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0);
+        }
+
+        function getSid() {
+            return new URLSearchParams(window.location.search).get('sid');
+        }
+
+        function navTo(page) {
+            const sid = getSid();
+            window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
+        }
+
+        // ================= AUTO LOCATION TRACKING (KM & MINUTES) =================
+        function getDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function pushLocation(session, lat, lng, accuracy, reason, note) {
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const payload = {
+                branch: session.branch,
+                executive: session.executive,
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lng.toFixed(6)),
+                accuracy: Math.round(accuracy || 0),
+                reason: reason,
+                note: note || '',
+                date: todayStr,
+                time: timeStr,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            const basePath = `employee_locations/${safeKey(session.branch)}/${safeKey(session.executive)}`;
+            lastSavedCoords = { lat, lng };
+            db.ref(`${basePath}/latest`).set(payload);
+            db.ref(`${basePath}/history/${todayStr}`).push(payload);
+        }
+
+        function startAutoTracking(session) {
+            if (!navigator.geolocation || !session) return;
+            const mode = (session.trackMode || 'KM').toUpperCase();
+            const val = parseFloat(session.trackValue) || (mode === 'MINUTES' ? 5 : 1);
+
+            if (mode === 'KM') {
+                geoWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        const { latitude, longitude, accuracy } = pos.coords;
+                        if (!lastSavedCoords) { lastSavedCoords = { lat: latitude, lng: longitude }; return; }
+                        const dist = getDistanceKm(lastSavedCoords.lat, lastSavedCoords.lng, latitude, longitude);
+                        if (dist >= val) pushLocation(session, latitude, longitude, accuracy, 'AUTO_KM', `Moved ${dist.toFixed(2)} KM`);
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+            } else if (mode === 'MINUTES') {
+                geoTimerId = setInterval(() => {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'AUTO_MINUTES', `Every ${val} min`),
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+                    );
+                }, Math.max(1, val) * 60 * 1000);
+            }
+        }
+
+        // ================= VERIFY FIREBASE SESSION =================
+        const sid = getSid();
+        if (!sid) {
+            window.location.href = 'index.html';
+        } else {
+            db.ref('active_sessions/' + sid).once('value').then((snap) => {
+                const session = snap.val();
+                if (!session || !session.executive || !session.branch) {
+                    alert("Session expired. Please login again.");
+                    window.location.href = 'index.html';
+                    return;
+                }
+                currentSession = session;
+                if (!currentSession.month) currentSession.month = getCurrentMonth();
+
+                document.getElementById('badgeAssignMonth').innerText = formatMonthLabel(currentSession.month);
+                document.getElementById('arPrintExecReg').innerText = currentSession.executive.toUpperCase();
+                document.getElementById('arPrintExecMat').innerText = currentSession.executive.toUpperCase();
+
+                document.getElementById('loadingPanel').style.display = 'none';
+                document.getElementById('mainPanel').style.display = 'block';
+
+                startAutoTracking(session);
+            }).catch(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        function buildTwoColPrintTables(accounts, isMatured) {
+            const mid = Math.ceil(accounts.length / 2);
+            const leftList = accounts.slice(0, mid);
+            const rightList = accounts.slice(mid);
+
+            const makeTable = (list, startIndex) => {
+                if (list.length === 0) return '';
+                let head = isMatured
+                    ? `<thead><tr><th>S.No</th><th>A/C No</th><th>Year</th><th>INS</th><th>Amount</th></tr></thead>`
+                    : `<thead><tr><th>S.No</th><th>A/C No</th><th>INS</th><th>Amount</th></tr></thead>`;
+                let body = list.map((acc, idx) => {
+                    return isMatured
+                        ? `<tr><td>${startIndex + idx + 1}</td><td class="acc-col">${acc.accountNumber}</td><td>${acc.maturedYear}</td><td>${acc.ins}</td><td class="amt-col">${formatINR(acc.amount)}</td></tr>`
+                        : `<tr><td>${startIndex + idx + 1}</td><td class="acc-col">${acc.accountNumber}</td><td>${acc.ins}</td><td class="amt-col">${formatINR(acc.amount)}</td></tr>`;
+                }).join('');
+                return `<table>${head}<tbody>${body}</tbody></table>`;
+            };
+
+            return makeTable(leftList, 0) + makeTable(rightList, mid);
+        }
+
+        function fetchMyAssignReport() {
+            if (!currentSession) return;
+            const selectedMonth = currentSession.month;
+            const monthNumLabel = formatMonthNumeric(selectedMonth);
+            const btn = document.getElementById('searchReportBtn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+            document.title = `${currentSession.executive.toUpperCase()} - ASSIGN ACCOUNTS (${monthNumLabel})`;
+
+            db.ref('assigned_accounts').once('value').then((snapshot) => {
+                const data = snapshot.val();
+                let regularAccounts = [];
+                let maturedAccounts = [];
+                let rAs = 0, rCo = 0, mAs = 0, mCo = 0;
+
+                if (data) {
+                    for (let key in data) {
+                        let item = data[key];
+                        if (
+                            item.branch === currentSession.branch &&
+                            item.executive === currentSession.executive &&
+                            item.date && item.date.startsWith(selectedMonth)
+                        ) {
+                            if (item.type === 'REGULAR') {
+                                regularAccounts.push(item);
+                                rAs++;
+                                if (item.status && item.status !== "Pending") rCo++;
+                            } else if (item.type === 'MATURED') {
+                                maturedAccounts.push(item);
+                                mAs++;
+                                if (item.status && item.status !== "Pending") mCo++;
+                            }
+                        }
+                    }
+                }
+
+                const regSec = document.getElementById('arRegularSection');
+                const matSec = document.getElementById('arMaturedSection');
+
+                if (regularAccounts.length > 0) {
+                    regSec.style.display = 'block';
+                    document.getElementById('arPrintMonthReg').innerText = monthNumLabel;
+                    document.getElementById('arRegAssign').innerText = rAs;
+                    document.getElementById('arRegComp').innerText = rCo;
+                    document.getElementById('arRegBal').innerText = (rAs - rCo);
+
+                    let rHtml = '';
+                    let rSummaryData = {};
+                    let rGrandCount = 0, rGrandAmt = 0;
+
+                    regularAccounts.forEach((acc, i) => {
+                        let amtVal = parseFloat(acc.amount) || 0;
+                        rHtml += `<tr><td>${i + 1}</td><td>${acc.accountNumber}</td><td>${acc.ins}</td><td>Rs. ${formatINR(amtVal)}</td><td>${acc.date}</td></tr>`;
+                        let insKey = acc.ins + " INS";
+                        if (!rSummaryData[insKey]) rSummaryData[insKey] = { count: 0, amount: 0 };
+                        rSummaryData[insKey].count += 1;
+                        rSummaryData[insKey].amount += amtVal;
+                        rGrandCount += 1;
+                        rGrandAmt += amtVal;
+                    });
+                    document.getElementById('arRegTableBody').innerHTML = rHtml;
+                    document.getElementById('arRegPrintGrid').innerHTML = buildTwoColPrintTables(regularAccounts, false);
+
+                    let rSumHtml = '';
+                    Object.keys(rSummaryData).sort(sortInsKeys).forEach(ins => {
+                        rSumHtml += `<tr><td>${ins}</td><td>${rSummaryData[ins].count}</td><td style="font-weight:bold;">${toPoints(rSummaryData[ins].amount)}</td></tr>`;
+                    });
+                    rSumHtml += `<tr class="grand-total-row"><td>GRAND TOTAL</td><td>${rGrandCount}</td><td>${toPoints(rGrandAmt)}</td></tr>`;
+                    document.getElementById('arRegSummaryBody').innerHTML = rSumHtml;
+                } else {
+                    regSec.style.display = 'none';
+                }
+
+                if (maturedAccounts.length > 0) {
+                    matSec.style.display = 'block';
+                    if (regularAccounts.length > 0) matSec.classList.add('page-break');
+                    else matSec.classList.remove('page-break');
+
+                    document.getElementById('arPrintMonthMat').innerText = monthNumLabel;
+                    document.getElementById('arMatAssign').innerText = mAs;
+                    document.getElementById('arMatComp').innerText = mCo;
+                    document.getElementById('arMatBal').innerText = (mAs - mCo);
+
+                    let mHtml = '';
+                    let mSummaryData = {};
+                    let mGrandCount = 0, mGrandAmt = 0;
+
+                    maturedAccounts.forEach((acc, i) => {
+                        let amtVal = parseFloat(acc.amount) || 0;
+                        mHtml += `<tr><td>${i + 1}</td><td>${acc.accountNumber}</td><td>${acc.maturedYear}</td><td>${acc.ins}</td><td>Rs. ${formatINR(amtVal)}</td><td>${acc.date}</td></tr>`;
+                        let yearKey = acc.maturedYear;
+                        if (!mSummaryData[yearKey]) mSummaryData[yearKey] = { count: 0, amount: 0 };
+                        mSummaryData[yearKey].count += 1;
+                        mSummaryData[yearKey].amount += amtVal;
+                        mGrandCount += 1;
+                        mGrandAmt += amtVal;
+                    });
+                    document.getElementById('arMatTableBody').innerHTML = mHtml;
+                    document.getElementById('arMatPrintGrid').innerHTML = buildTwoColPrintTables(maturedAccounts, true);
+
+                    let mSumHtml = '';
+                    Object.keys(mSummaryData).sort().forEach(yr => {
+                        mSumHtml += `<tr><td>${yr}</td><td>${mSummaryData[yr].count}</td><td style="font-weight:bold; color:#f6d365;">${toPoints(mSummaryData[yr].amount)}</td></tr>`;
+                    });
+                    mSumHtml += `<tr class="grand-total-row"><td>GRAND TOTAL</td><td>${mGrandCount}</td><td>${toPoints(mGrandAmt)}</td></tr>`;
+                    document.getElementById('arMatSummaryBody').innerHTML = mSumHtml;
+                } else {
+                    matSec.style.display = 'none';
+                }
+
+                if (regularAccounts.length > 0 || maturedAccounts.length > 0) {
+                    document.getElementById('printReportBtn').style.display = 'block';
+                } else {
+                    document.getElementById('printReportBtn').style.display = 'none';
+                    alert(`No accounts assigned for ${formatMonthLabel(selectedMonth)}.`);
+                }
+
+                btn.innerHTML = '<i class="fas fa-download"></i> Load My Accounts';
+            }).catch((err) => {
+                alert("Error loading accounts: " + err.message);
+                btn.innerHTML = '<i class="fas fa-download"></i> Load My Accounts';
+            });
+        }
+    </script>
+</body>
+</html>

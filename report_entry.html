@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal - Report Entry</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: white;
+            display: flex; flex-direction: column; align-items: center; padding: 20px 15px;
+        }
+        .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
+        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+
+        .container { position: relative; z-index: 1; width: 100%; max-width: 820px; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 24px 20px; border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .page-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
+        }
+        .page-header-left { display: flex; align-items: center; }
+        .back-icon { font-size: 20px; color: #00d2ff; cursor: pointer; margin-right: 14px; transition: 0.3s; }
+        .back-icon:hover { transform: translateX(-4px); }
+        .page-header h3 { font-size: 18px; font-weight: 600; }
+        .active-month-badge {
+            font-size: 11px; font-weight: 600;
+            background: rgba(0, 210, 255, 0.15); color: #00d2ff;
+            padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(0, 210, 255, 0.3);
+        }
+
+        .input-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 6px; }
+        .input-group label { font-size: 11.5px; color: rgba(255,255,255,0.75); font-weight: 500; text-transform: uppercase; }
+        .input-group input {
+            width: 100%; padding: 11px 13px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 9px; color: #fff; outline: none; font-size: 14px;
+        }
+        .input-group input:focus { border-color: #00d2ff; }
+
+        .search-box { position: relative; margin-bottom: 18px; }
+        .search-box i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,0.55); }
+        .search-box input {
+            width: 100%; padding: 11px 14px 11px 42px;
+            background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px; color: #fff; font-size: 14px; outline: none;
+        }
+        .search-box input:focus { border-color: #00d2ff; }
+
+        .account-card {
+            background: rgba(0,0,0,0.22);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 14px; padding: 16px; margin-bottom: 14px;
+        }
+        .card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; border-bottom: 1px dashed rgba(255,255,255,0.12); padding-bottom: 8px;
+        }
+        .acc-no { font-size: 17px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
+        .acc-type {
+            font-size: 11px; font-weight: 600;
+            background: rgba(0, 210, 255, 0.15); color: #00d2ff;
+            padding: 3px 9px; border-radius: 6px;
+        }
+        .acc-type.matured { background: rgba(246, 211, 101, 0.15); color: #f6d365; }
+
+        .acc-details {
+            display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+            margin-bottom: 14px; font-size: 13px; color: rgba(255,255,255,0.8);
+        }
+        .acc-details span { font-weight: 600; color: #fff; }
+
+        .action-row { display: flex; gap: 10px; margin-bottom: 10px; }
+        .action-row select, .action-row input {
+            flex: 1; padding: 10px 12px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px; color: #fff; font-size: 13.5px; outline: none;
+        }
+        .action-row select option { background: #1f363d; color: #fff; }
+        .action-row select:focus, .action-row input:focus { border-color: #00d2ff; }
+
+        .seize-note {
+            display: none; font-size: 11.5px; color: #f6d365;
+            margin-bottom: 10px; padding: 6px 10px;
+            background: rgba(246, 211, 101, 0.1);
+            border-radius: 6px; border: 1px dashed rgba(246, 211, 101, 0.35);
+        }
+
+        .btn-update {
+            width: 100%; padding: 11px;
+            background: linear-gradient(135deg, #2ed573, #27ae60);
+            border: none; border-radius: 8px; color: #fff;
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-update:hover { box-shadow: 0 6px 16px rgba(46, 213, 115, 0.35); }
+        .btn-update:disabled { opacity: 0.7; cursor: not-allowed; }
+
+        .no-data { text-align: center; color: rgba(255,255,255,0.55); padding: 30px 10px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+
+    <div class="container">
+        <div class="glass-panel" id="loadingPanel">
+            <div class="no-data"><i class="fas fa-spinner fa-spin"></i> Loading Report Entry...</div>
+        </div>
+
+        <div class="glass-panel" id="mainPanel" style="display:none;">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <i class="fas fa-arrow-left back-icon" onclick="navTo('dashboard.html')"></i>
+                    <h3>Report Entry</h3>
+                </div>
+                <span class="active-month-badge" id="badgeEntryMonth"></span>
+            </div>
+
+            <div class="input-group">
+                <label>Select Work Date (Updates will save on this date)</label>
+                <input type="date" id="workDate" required>
+            </div>
+
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="number" id="accSearch" placeholder="Search Account Number..." onkeyup="filterAccounts()">
+            </div>
+
+            <div id="accountsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
+            authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
+            databaseURL: "https://sri-vishnu-priya-finance-c591f-default-rtdb.firebaseio.com",
+            projectId: "sri-vishnu-priya-finance-c591f",
+            storageBucket: "sri-vishnu-priya-finance-c591f.firebasestorage.app",
+            messagingSenderId: "184676228358",
+            appId: "1:184676228358:web:c2b32b68debeeadadfd287"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('workDate').value = today;
+
+        let currentSession = null;
+        let geoWatchId = null;
+        let geoTimerId = null;
+        let lastSavedCoords = null;
+
+        function safeKey(str) {
+            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        function getCurrentMonth() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatDate(dStr) {
+            if (!dStr) return "";
+            const p = dStr.split('-');
+            return `${p[2]}-${p[1]}-${p[0]}`;
+        }
+
+        function formatMonthLabel(ym) {
+            if (!ym) return "";
+            const [y, m] = ym.split('-');
+            const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+            return `${months[parseInt(m, 10) - 1]} ${y}`;
+        }
+
+        function formatINR(val) {
+            return (parseFloat(val) || 0).toLocaleString('en-IN');
+        }
+
+        function getSid() {
+            return new URLSearchParams(window.location.search).get('sid');
+        }
+
+        function navTo(page) {
+            const sid = getSid();
+            window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
+        }
+
+        // ================= LOCATION TRACKING (AUTO + COMPULSORY ON ENTRY) =================
+        function getDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function pushLocation(session, lat, lng, accuracy, reason, note) {
+            const now = new Date();
+            const todayStr = new Date().toISOString().split('T')[0];
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const payload = {
+                branch: session.branch,
+                executive: session.executive,
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lng.toFixed(6)),
+                accuracy: Math.round(accuracy || 0),
+                reason: reason,
+                note: note || '',
+                date: todayStr,
+                time: timeStr,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            const basePath = `employee_locations/${safeKey(session.branch)}/${safeKey(session.executive)}`;
+            lastSavedCoords = { lat, lng };
+            return Promise.all([
+                db.ref(`${basePath}/latest`).set(payload),
+                db.ref(`${basePath}/history/${todayStr}`).push(payload)
+            ]);
+        }
+
+        function captureEntryLocation(session, note) {
+            return new Promise((resolve) => {
+                if (!navigator.geolocation || !session) return resolve(false);
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'REPORT_ENTRY', note)
+                            .finally(() => resolve(true));
+                    },
+                    () => resolve(false),
+                    { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+                );
+            });
+        }
+
+        function startAutoTracking(session) {
+            if (!navigator.geolocation || !session) return;
+            const mode = (session.trackMode || 'KM').toUpperCase();
+            const val = parseFloat(session.trackValue) || (mode === 'MINUTES' ? 5 : 1);
+
+            if (mode === 'KM') {
+                geoWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        const { latitude, longitude, accuracy } = pos.coords;
+                        if (!lastSavedCoords) { lastSavedCoords = { lat: latitude, lng: longitude }; return; }
+                        const dist = getDistanceKm(lastSavedCoords.lat, lastSavedCoords.lng, latitude, longitude);
+                        if (dist >= val) pushLocation(session, latitude, longitude, accuracy, 'AUTO_KM', `Moved ${dist.toFixed(2)} KM`);
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+            } else if (mode === 'MINUTES') {
+                geoTimerId = setInterval(() => {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'AUTO_MINUTES', `Every ${val} min`),
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+                    );
+                }, Math.max(1, val) * 60 * 1000);
+            }
+        }
+
+        // ================= VERIFY SESSION & LOAD PENDING ACCOUNTS =================
+        const sid = getSid();
+        if (!sid) {
+            window.location.href = 'index.html';
+        } else {
+            db.ref('active_sessions/' + sid).once('value').then((snap) => {
+                const session = snap.val();
+                if (!session || !session.executive || !session.branch) {
+                    alert("Session expired. Please login again.");
+                    window.location.href = 'index.html';
+                    return;
+                }
+                currentSession = session;
+                if (!currentSession.month) currentSession.month = getCurrentMonth();
+
+                document.getElementById('badgeEntryMonth').innerText = formatMonthLabel(currentSession.month);
+                document.getElementById('loadingPanel').style.display = 'none';
+                document.getElementById('mainPanel').style.display = 'block';
+
+                startAutoTracking(session);
+                loadPendingAccounts();
+            }).catch(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        function loadPendingAccounts() {
+            const selectedMonth = currentSession.month;
+            const container = document.getElementById('accountsContainer');
+            container.innerHTML = '<div class="no-data"><i class="fas fa-spinner fa-spin"></i> Loading Pending Accounts...</div>';
+
+            db.ref('assigned_accounts').once('value').then((snapshot) => {
+                const data = snapshot.val();
+                let html = '';
+                let count = 0;
+
+                if (data) {
+                    for (let key in data) {
+                        let item = data[key];
+                        if (
+                            item.branch === currentSession.branch &&
+                            item.executive === currentSession.executive &&
+                            item.date && item.date.startsWith(selectedMonth) &&
+                            (!item.status || item.status === "Pending")
+                        ) {
+                            count++;
+                            const isMat = item.type === 'MATURED';
+                            const dType = isMat ? `MATURED (${item.maturedYear})` : 'REGULAR';
+                            const assignedAmt = parseFloat(item.amount) || 0;
+
+                            html += `
+                                <div class="account-card" id="card_${key}">
+                                    <div class="card-header">
+                                        <div class="acc-no">${item.accountNumber}</div>
+                                        <div class="acc-type ${isMat ? 'matured' : ''}">${dType}</div>
+                                    </div>
+                                    <div class="acc-details">
+                                        <div>Assign Date: <span>${formatDate(item.date)}</span></div>
+                                        <div>INS: <span>${item.ins}</span></div>
+                                        <div>Target: <span>Rs. ${formatINR(assignedAmt)}</span></div>
+                                    </div>
+                                    <div class="action-row">
+                                        <select id="status_${key}" onchange="handleStatusChange('${key}')">
+                                            <option value="">-- Status --</option>
+                                            <option value="LOCK">LOCK</option>
+                                            <option value="PCR">PCR</option>
+                                            <option value="QR">QR</option>
+                                            <option value="OP">OP</option>
+                                            <option value="SEIZING">SEIZING</option>
+                                        </select>
+                                        <input type="number" id="amt_${key}" placeholder="Collected Rs.">
+                                        <select id="seizeFlag_${key}" style="display:none;">
+                                            <option value="">-- Select --</option>
+                                            <option value="YES">YES</option>
+                                            <option value="NO">NO</option>
+                                        </select>
+                                    </div>
+                                    <div class="seize-note" id="seizeNote_${key}">
+                                        <i class="fas fa-info-circle"></i> Full amount (Rs. ${formatINR(assignedAmt)}) will be auto-recorded as recovered.
+                                    </div>
+                                    <button class="btn-update" id="btn_${key}" onclick="updateEntry('${key}', ${assignedAmt}, '${item.accountNumber}')">
+                                        Submit <i class="fas fa-check-circle"></i>
+                                    </button>
+                                </div>`;
+                        }
+                    }
+                }
+                container.innerHTML = count > 0
+                    ? html
+                    : `<div class="no-data">No pending accounts found for ${formatMonthLabel(selectedMonth)}.</div>`;
+            });
+        }
+
+        function handleStatusChange(key) {
+            const st = document.getElementById(`status_${key}`).value;
+            const amtInput = document.getElementById(`amt_${key}`);
+            const seizeSelect = document.getElementById(`seizeFlag_${key}`);
+            const seizeNote = document.getElementById(`seizeNote_${key}`);
+
+            if (st === 'SEIZING') {
+                amtInput.style.display = 'none';
+                amtInput.value = '';
+                seizeSelect.style.display = 'block';
+                seizeNote.style.display = 'block';
+            } else {
+                amtInput.style.display = 'block';
+                seizeSelect.style.display = 'none';
+                seizeSelect.value = '';
+                seizeNote.style.display = 'none';
+            }
+        }
+
+        function filterAccounts() {
+            const term = document.getElementById('accSearch').value.toLowerCase();
+            document.querySelectorAll('.account-card').forEach(c => {
+                c.style.display = c.querySelector('.acc-no').innerText.toLowerCase().includes(term) ? 'block' : 'none';
+            });
+        }
+
+        async function updateEntry(key, assignedAmt, accNo) {
+            const st = document.getElementById(`status_${key}`).value;
+            const uDate = document.getElementById('workDate').value;
+            const btn = document.getElementById(`btn_${key}`);
+
+            if (!st) return alert("Please select Status!");
+            if (!uDate) return alert("Please select Work Date!");
+
+            let updatePayload = {
+                status: st,
+                updatedDate: uDate
+            };
+
+            if (st === 'SEIZING') {
+                const seizeFlag = document.getElementById(`seizeFlag_${key}`).value;
+                if (!seizeFlag) return alert("Please select YES or NO for Seizing!");
+                updatePayload.collectedAmount = String(assignedAmt);
+                updatePayload.seizingFlag = seizeFlag;
+            } else {
+                const amt = document.getElementById(`amt_${key}`).value.trim();
+                if (!amt) return alert("Please enter Collected Amount!");
+                updatePayload.collectedAmount = amt;
+            }
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            btn.disabled = true;
+
+            try {
+                await db.ref('assigned_accounts/' + key).update(updatePayload);
+                // Compulsory location capture on Report Entry
+                await captureEntryLocation(currentSession, `A/C ${accNo} (${st})`);
+                document.getElementById(`card_${key}`).style.display = 'none';
+            } catch (e) {
+                alert("Error: " + e.message);
+                btn.innerHTML = 'Submit <i class="fas fa-check-circle"></i>';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

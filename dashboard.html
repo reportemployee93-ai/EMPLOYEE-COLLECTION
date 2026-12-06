@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal - Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: white;
+            display: flex; flex-direction: column; align-items: center; padding: 20px 15px;
+        }
+        .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
+        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+
+        .container { position: relative; z-index: 1; width: 100%; max-width: 720px; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 24px 20px; border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .top-nav {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 14px;
+        }
+        .user-info h3 { font-size: 17px; color: #fff; font-weight: 600; }
+        .user-info p { font-size: 12px; color: #00d2ff; margin-top: 2px; }
+        .logout-btn {
+            background: rgba(255, 107, 107, 0.12); color: #ff6b6b;
+            border: 1px solid rgba(255, 107, 107, 0.35);
+            padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600;
+            cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 6px;
+        }
+        .logout-btn:hover { background: #ff6b6b; color: #fff; }
+
+        .month-filter-box {
+            background: rgba(0, 210, 255, 0.08);
+            border: 1px solid rgba(0, 210, 255, 0.25);
+            padding: 14px; border-radius: 12px; margin-bottom: 20px;
+        }
+        .month-filter-box label {
+            display: block; font-size: 11.5px; color: #00d2ff;
+            font-weight: 600; text-transform: uppercase; margin-bottom: 6px;
+        }
+        .month-filter-box input {
+            width: 100%; padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px; color: #fff; outline: none; font-size: 14px;
+        }
+        .month-filter-box input:focus { border-color: #00d2ff; }
+
+        .options-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+        }
+        .option-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 24px 12px; border-radius: 15px;
+            text-align: center; cursor: pointer; transition: 0.3s;
+        }
+        .option-card:hover {
+            transform: translateY(-4px);
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(0, 210, 255, 0.4);
+        }
+        .option-card i { font-size: 28px; color: #00d2ff; margin-bottom: 12px; }
+        .option-card h3 { font-size: 12.5px; color: #fff; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+        .option-card.full-span { grid-column: span 2; }
+
+        .loading-box { text-align: center; padding: 40px 10px; color: rgba(255,255,255,0.7); font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+
+    <div class="container">
+        <div class="glass-panel" id="loadingPanel">
+            <div class="loading-box"><i class="fas fa-spinner fa-spin"></i> Loading Dashboard...</div>
+        </div>
+
+        <div class="glass-panel" id="dashboardPanel" style="display:none;">
+            <div class="top-nav">
+                <div class="user-info">
+                    <h3 id="displayExecName">NAME</h3>
+                    <p id="displayBranchName">Branch</p>
+                </div>
+                <button class="logout-btn" onclick="logoutSession()">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+
+            <div class="month-filter-box">
+                <label><i class="fas fa-calendar-alt"></i> Select Working Month & Year</label>
+                <input type="month" id="dashboardMonth" onchange="saveSelectedMonth()">
+            </div>
+
+            <div class="options-grid">
+                <div class="option-card" onclick="navTo('assign_accounts.html')">
+                    <i class="fas fa-plus-circle"></i>
+                    <h3>Assign Accounts</h3>
+                </div>
+                <div class="option-card" onclick="navTo('report_entry.html')">
+                    <i class="fas fa-edit"></i>
+                    <h3>Report Entry</h3>
+                </div>
+                <div class="option-card" onclick="navTo('my_accounts_report.html')">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    <h3>My Accounts Report</h3>
+                </div>
+                <div class="option-card" onclick="navTo('performance_report.html')">
+                    <i class="fas fa-chart-line"></i>
+                    <h3>Performance Report</h3>
+                </div>
+                <div class="option-card" onclick="navTo('month_target_report.html')">
+                    <i class="fas fa-bullseye"></i>
+                    <h3>Month Target Report</h3>
+                </div>
+                <div class="option-card" onclick="navTo('op_incentives.html')">
+                    <i class="fas fa-hand-holding-usd"></i>
+                    <h3>OP Incentives</h3>
+                </div>
+                <div class="option-card full-span" onclick="navTo('seizing_incentives.html')">
+                    <i class="fas fa-award"></i>
+                    <h3>Seizing Incentives</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
+            authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
+            databaseURL: "https://sri-vishnu-priya-finance-c591f-default-rtdb.firebaseio.com",
+            projectId: "sri-vishnu-priya-finance-c591f",
+            storageBucket: "sri-vishnu-priya-finance-c591f.firebasestorage.app",
+            messagingSenderId: "184676228358",
+            appId: "1:184676228358:web:c2b32b68debeeadadfd287"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentSession = null;
+        let geoWatchId = null;
+        let geoTimerId = null;
+        let lastSavedCoords = null;
+
+        function safeKey(str) {
+            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        function getTodayDate() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function getCurrentMonth() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function getSid() {
+            return new URLSearchParams(window.location.search).get('sid');
+        }
+
+        function navTo(page) {
+            const sid = getSid();
+            window.location.href = sid ? `${page}?sid=${encodeURIComponent(sid)}` : 'index.html';
+        }
+
+        // ================= AUTO LOCATION TRACKING (KM & MINUTES) =================
+        function getDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function pushLocation(session, lat, lng, accuracy, reason, note) {
+            const now = new Date();
+            const todayStr = getTodayDate();
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const payload = {
+                branch: session.branch,
+                executive: session.executive,
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lng.toFixed(6)),
+                accuracy: Math.round(accuracy || 0),
+                reason: reason,
+                note: note || '',
+                date: todayStr,
+                time: timeStr,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            const basePath = `employee_locations/${safeKey(session.branch)}/${safeKey(session.executive)}`;
+            lastSavedCoords = { lat, lng };
+            db.ref(`${basePath}/latest`).set(payload);
+            db.ref(`${basePath}/history/${todayStr}`).push(payload);
+        }
+
+        function startAutoTracking(session) {
+            if (!navigator.geolocation || !session) return;
+            const mode = (session.trackMode || 'KM').toUpperCase();
+            const val = parseFloat(session.trackValue) || (mode === 'MINUTES' ? 5 : 1);
+
+            if (mode === 'KM') {
+                geoWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        const { latitude, longitude, accuracy } = pos.coords;
+                        if (!lastSavedCoords) {
+                            lastSavedCoords = { lat: latitude, lng: longitude };
+                            return;
+                        }
+                        const dist = getDistanceKm(lastSavedCoords.lat, lastSavedCoords.lng, latitude, longitude);
+                        if (dist >= val) {
+                            pushLocation(session, latitude, longitude, accuracy, 'AUTO_KM', `Moved ${dist.toFixed(2)} KM`);
+                        }
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+            } else if (mode === 'MINUTES') {
+                const intervalMs = Math.max(1, val) * 60 * 1000;
+                geoTimerId = setInterval(() => {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => pushLocation(session, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'AUTO_MINUTES', `Every ${val} min`),
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+                    );
+                }, intervalMs);
+            }
+        }
+
+        function stopAutoTracking() {
+            if (geoWatchId !== null) { navigator.geolocation.clearWatch(geoWatchId); geoWatchId = null; }
+            if (geoTimerId !== null) { clearInterval(geoTimerId); geoTimerId = null; }
+        }
+
+        // ================= VERIFY FIREBASE SESSION =================
+        const sid = getSid();
+        if (!sid) {
+            window.location.href = 'index.html';
+        } else {
+            db.ref('active_sessions/' + sid).once('value').then((snap) => {
+                const session = snap.val();
+                if (!session || !session.executive || !session.branch) {
+                    alert("Session expired. Please login again.");
+                    window.location.href = 'index.html';
+                    return;
+                }
+                currentSession = session;
+                document.getElementById('displayExecName').innerText = session.executive.toUpperCase();
+                document.getElementById('displayBranchName').innerText = session.branch;
+                document.getElementById('dashboardMonth').value = session.month || getCurrentMonth();
+
+                document.getElementById('loadingPanel').style.display = 'none';
+                document.getElementById('dashboardPanel').style.display = 'block';
+
+                startAutoTracking(session);
+            }).catch(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        function saveSelectedMonth() {
+            const newMonth = document.getElementById('dashboardMonth').value;
+            if (!sid || !newMonth) return;
+            db.ref('active_sessions/' + sid).update({ month: newMonth });
+        }
+
+        function logoutSession() {
+            if (!confirm("Are you sure you want to logout?")) return;
+            stopAutoTracking();
+            db.ref('active_sessions/' + sid).remove().finally(() => {
+                window.location.href = 'index.html';
+            });
+        }
+    </script>
+</body>
+</html>

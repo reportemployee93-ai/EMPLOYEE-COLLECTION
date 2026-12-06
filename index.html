@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal - Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: white;
+            display: flex; justify-content: center; align-items: center; padding: 20px 15px;
+        }
+        .circle { position: fixed; border-radius: 50%; background: linear-gradient(135deg, #00d2ff, #3a7bd5); filter: blur(80px); z-index: 0; }
+        .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
+        .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
+
+        .container { position: relative; z-index: 1; width: 100%; max-width: 440px; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 28px 22px; border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h2 { font-size: 22px; font-weight: 600; color: #00d2ff; }
+        .header p { font-size: 13px; color: rgba(255,255,255,0.65); margin-top: 4px; }
+
+        .input-group { margin-bottom: 18px; display: flex; flex-direction: column; gap: 6px; }
+        .input-group label { font-size: 12px; color: rgba(255,255,255,0.75); font-weight: 500; text-transform: uppercase; }
+        .input-group input, .input-group select {
+            width: 100%; padding: 12px 14px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px; color: #fff; outline: none; font-size: 15px;
+        }
+        .input-group select {
+            cursor: pointer; appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat; background-position: right 12px center; background-size: 18px;
+        }
+        .input-group select option { background: #1f363d; color: white; }
+        .input-group input:focus, .input-group select:focus { border-color: #00d2ff; }
+
+        .btn-primary {
+            width: 100%; padding: 14px;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            border: none; border-radius: 10px; color: #fff;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+            transition: 0.3s; box-shadow: 0 5px 15px rgba(0, 210, 255, 0.25);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 210, 255, 0.4); }
+        .btn-primary:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+
+    <div class="container">
+        <div class="glass-panel">
+            <div class="header">
+                <h2>Employee Portal</h2>
+                <p>Login to access your workspace</p>
+            </div>
+            <form id="loginForm">
+                <div class="input-group">
+                    <label>Branch</label>
+                    <select id="loginBranch" required>
+                        <option value="">Loading Branches...</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Employee Name</label>
+                    <select id="loginName" required>
+                        <option value="">Select Branch First...</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Passcode</label>
+                    <input type="number" id="loginPasscode" placeholder="4-digit Passcode" required autocomplete="off">
+                </div>
+                <button type="submit" class="btn-primary" id="loginBtn">
+                    Secure Login <i class="fas fa-lock"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvjFcKKiu4OMmQckYXMTejdBJh9tC6TjM",
+            authDomain: "sri-vishnu-priya-finance-c591f.firebaseapp.com",
+            databaseURL: "https://sri-vishnu-priya-finance-c591f-default-rtdb.firebaseio.com",
+            projectId: "sri-vishnu-priya-finance-c591f",
+            storageBucket: "sri-vishnu-priya-finance-c591f.firebasestorage.app",
+            messagingSenderId: "184676228358",
+            appId: "1:184676228358:web:c2b32b68debeeadadfd287"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function safeKey(str) {
+            return String(str || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        function getTodayDate() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function getCurrentMonth() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function captureLoginLocation(branch, executive) {
+            return new Promise((resolve) => {
+                if (!navigator.geolocation) return resolve(false);
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        const now = new Date();
+                        const todayStr = getTodayDate();
+                        const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+                        const payload = {
+                            branch: branch,
+                            executive: executive,
+                            lat: Number(pos.coords.latitude.toFixed(6)),
+                            lng: Number(pos.coords.longitude.toFixed(6)),
+                            accuracy: Math.round(pos.coords.accuracy || 0),
+                            reason: 'LOGIN',
+                            note: 'Logged in',
+                            date: todayStr,
+                            time: timeStr,
+                            timestamp: firebase.database.ServerValue.TIMESTAMP
+                        };
+                        const basePath = `employee_locations/${safeKey(branch)}/${safeKey(executive)}`;
+                        Promise.all([
+                            db.ref(`${basePath}/latest`).set(payload),
+                            db.ref(`${basePath}/history/${todayStr}`).push(payload)
+                        ]).finally(() => resolve(true));
+                    },
+                    () => resolve(false),
+                    { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+                );
+            });
+        }
+
+        // Load Branches
+        db.ref('branches').once('value').then((snapshot) => {
+            const b = document.getElementById('loginBranch');
+            b.innerHTML = '<option value="">-- Select Branch --</option>';
+            const data = snapshot.val();
+            if (data) {
+                for (let k in data) {
+                    b.innerHTML += `<option value="${data[k].branchName}">${data[k].branchName}</option>`;
+                }
+            }
+        });
+
+        // Load Executives by Branch
+        document.getElementById('loginBranch').addEventListener('change', function() {
+            const branch = this.value;
+            const e = document.getElementById('loginName');
+            e.innerHTML = '<option value="">Loading...</option>';
+            db.ref('executives').once('value').then((snapshot) => {
+                e.innerHTML = '<option value="">-- Select Your Name --</option>';
+                const data = snapshot.val();
+                if (data) {
+                    for (let k in data) {
+                        if (data[k].branch === branch) {
+                            const tMode = data[k].trackMode || 'KM';
+                            const tVal = data[k].trackValue || 1;
+                            e.innerHTML += `<option value="${data[k].name}" data-pass="${data[k].passcode}" data-mode="${tMode}" data-val="${tVal}">${data[k].name}</option>`;
+                        }
+                    }
+                }
+            });
+        });
+
+        // Login Submit -> Create Firebase Session -> Save Initial Location -> Redirect
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const branch = document.getElementById('loginBranch').value;
+            const nameSelect = document.getElementById('loginName');
+            const execName = nameSelect.value;
+            const passcode = document.getElementById('loginPasscode').value.trim();
+            const btn = document.getElementById('loginBtn');
+
+            if (!branch || !execName) return alert("Select Branch and Name!");
+
+            const selectedOpt = nameSelect.options[nameSelect.selectedIndex];
+            const correctPass = String(selectedOpt.getAttribute('data-pass') || '');
+            const trackMode = selectedOpt.getAttribute('data-mode') || 'KM';
+            const trackValue = parseFloat(selectedOpt.getAttribute('data-val')) || 1;
+
+            if (passcode !== correctPass) {
+                return alert("Incorrect Passcode!");
+            }
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Logging in...';
+            btn.disabled = true;
+
+            try {
+                // Create Firebase Session (No localStorage)
+                const sessionRef = db.ref('active_sessions').push();
+                const sid = sessionRef.key;
+
+                await sessionRef.set({
+                    branch: branch,
+                    executive: execName,
+                    month: getCurrentMonth(),
+                    trackMode: trackMode,
+                    trackValue: trackValue,
+                    loginAt: firebase.database.ServerValue.TIMESTAMP
+                });
+
+                // Capture initial login location
+                await captureLoginLocation(branch, execName);
+
+                // Redirect to Dashboard with Session ID
+                window.location.href = `dashboard.html?sid=${encodeURIComponent(sid)}`;
+            } catch (err) {
+                alert("Login error: " + err.message);
+                btn.innerHTML = 'Secure Login <i class="fas fa-lock"></i>';
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
