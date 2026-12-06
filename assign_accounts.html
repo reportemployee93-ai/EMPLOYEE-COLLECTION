@@ -25,7 +25,7 @@
         .circle1 { width: 250px; height: 250px; top: -50px; left: -50px; opacity: 0.4; }
         .circle2 { width: 300px; height: 300px; bottom: -100px; right: -50px; opacity: 0.3; }
 
-        .container { position: relative; z-index: 1; width: 100%; max-width: 1060px; display: flex; flex-direction: column; gap: 20px; }
+        .container { position: relative; z-index: 1; width: 100%; max-width: 1000px; display: flex; flex-direction: column; gap: 20px; }
         .glass-panel {
             background: rgba(255, 255, 255, 0.06);
             backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
@@ -220,7 +220,7 @@
                     <div class="pdf-upload-box" onclick="document.getElementById('pdfFileInput').click()">
                         <i class="fas fa-cloud-upload-alt"></i>
                         <p id="pdfFileNameLabel">Click to Upload Due List PDF</p>
-                        <span>Software-generated Due List PDFs supported (Auto detects Regular/Matured, INS, Name (Surname), Vehicle No & Due Amount)</span>
+                        <span>Software-generated Due List PDFs supported (Auto detects Regular/Matured, INS, Vehicle No & Due Amount)</span>
                         <input type="file" id="pdfFileInput" accept="application/pdf" style="display:none;" onchange="handleFileSelected()">
                     </div>
 
@@ -268,7 +268,6 @@
                             <th>Type</th>
                             <th>Mat. Year</th>
                             <th>A/C Number</th>
-                            <th>Customer Name</th>
                             <th>Vehicle No</th>
                             <th>INS</th>
                             <th>Pending Amt (₹)</th>
@@ -513,41 +512,6 @@
             return set;
         }
 
-        // Simple & Direct: Party Address 1st line nundi 1st ")" bracket complete ayye varaku
-        function extractFirstBracketName(partyItems) {
-            if (!partyItems || !partyItems.length) return '';
-
-            // Group into visual lines (top to bottom)
-            const lines = [];
-            partyItems.forEach(it => {
-                let line = lines.find(l => Math.abs(l.y - it.y) <= 3.5);
-                if (!line) {
-                    line = { y: it.y, items: [] };
-                    lines.push(line);
-                }
-                line.items.push(it);
-            });
-            lines.sort((a, b) => b.y - a.y);
-
-            // Join top lines in reading order
-            const text = lines
-                .slice(0, 4)
-                .map(l => l.items.sort((a, b) => a.x - b.x).map(i => i.str).join(' '))
-                .join(' ')
-                .replace(/\s+/g, ' ')
-                .trim();
-
-            // Take directly from start up to the 1st closing ")"
-            const closeIdx = text.indexOf(')');
-            if (closeIdx !== -1) {
-                return text.slice(0, closeIdx + 1).trim();
-            }
-
-            // Fallback if no ")" in top lines
-            const soIdx = text.search(/\b(S\/O|W\/O|D\/O|SO\b|OWN\s+HOUSE|RENT\s+HOUSE)/i);
-            return (soIdx > 0 ? text.slice(0, soIdx) : text).replace(/[-–,:;\s]+$/g, '').trim();
-        }
-
         async function extractFromPdf() {
             const file = document.getElementById('pdfFileInput').files[0];
             if (!file) return alert("Please upload a Due List PDF file!");
@@ -573,8 +537,7 @@
                         .map(it => ({
                             str: (it.str || '').trim(),
                             x: it.transform[4],
-                            y: it.transform[5],
-                            w: it.width || 0
+                            y: it.transform[5]
                         }))
                         .filter(it => it.str.length > 0);
 
@@ -583,10 +546,7 @@
                         items.forEach(it => {
                             const u = it.str.toUpperCase();
                             if (u.includes('A/C')) hdr.ac = it.x;
-                            if (u.includes('PARTY')) hdr.party = it.x;
-                            if (u.includes('G1')) hdr.g1 = it.x;
                             if (u.includes('VEH.NO') || u === 'VEHNO') hdr.vehNo = it.x;
-                            if (u === 'DATE') hdr.date = it.x;
                             if (u === 'MANDAL') hdr.mandal = it.x;
                             if (u === 'PEN' || u.includes('PEN INS')) hdr.penIns = it.x;
                             if (u.includes('INST') && !u.includes('P.I')) hdr.instAmt = it.x;
@@ -597,7 +557,6 @@
                             colX = {
                                 acMin: (hdr.ac || 25) - 18,
                                 acMax: (hdr.ac || 25) + 45,
-                                vehMin: hdr.vehNo - 12,
                                 mandalMin: (hdr.mandal || hdr.vehNo + 85) - 10,
                                 penMin: (hdr.penIns || hdr.dueAmt - 95) - 12,
                                 instMin: (hdr.instAmt || hdr.dueAmt - 55) - 12,
@@ -619,10 +578,8 @@
                         globalSno++;
                         const anc = anchors[i];
 
-                        // Exact row band: starts right at this row's Veh.No line (+12pt) and ends just above next row's Veh.No line (+12pt)
-                        const yTop = anc.y + 12;
-                        const yBot = (i === anchors.length - 1) ? (anc.y - 120) : (anchors[i + 1].y + 12);
-
+                        const yTop = (i === 0) ? (anc.y + 45) : ((anchors[i - 1].y + anc.y) / 2);
+                        const yBot = (i === anchors.length - 1) ? (anc.y - 65) : ((anc.y + anchors[i + 1].y) / 2);
                         const band = items.filter(it => it.y <= yTop && it.y > yBot);
 
                         let snoVal = globalSno;
@@ -633,7 +590,6 @@
                         }
 
                         let accNo = '';
-                        let acRightEdge = colX ? colX.acMax : 75;
                         const acCandidates = band.filter(it => {
                             const inX = colX ? (it.x >= colX.acMin && it.x <= colX.acMax + 20) : (it.x >= 18 && it.x <= 95);
                             return inX && /^\d{5,7}[A-Z]?$/i.test(it.str);
@@ -641,14 +597,7 @@
                         if (acCandidates.length) {
                             acCandidates.sort((a, b) => Math.abs(a.y - anc.y) - Math.abs(b.y - anc.y));
                             accNo = acCandidates[0].str.replace(/[^\d]/g, '');
-                            acRightEdge = acCandidates[0].x + (acCandidates[0].w || 28);
                         }
-
-                        // Party Address column: right after A/C No, left of G1 Address
-                        const partyMin = acRightEdge + 2;
-                        const partyMax = partyMin + (anc.x - partyMin) * 0.43;
-                        const partyItems = band.filter(it => it.x >= partyMin && it.x < partyMax);
-                        const custName = extractFirstBracketName(partyItems);
 
                         let type = 'REGULAR';
                         let maturedYear = '';
@@ -687,7 +636,6 @@
                             type,
                             maturedYear,
                             accountNumber: accNo,
-                            customerName: custName,
                             vehicleNumber: anc.vehNo,
                             ins: calculateMappedIns(rawPenIns),
                             amount: rawDueAmt ? String(Math.round(parseFloat(rawDueAmt))) : ''
@@ -731,7 +679,6 @@
                         </td>
                         <td><input type="text" value="${r.maturedYear || ''}" placeholder="-" onchange="updatePdfRow(${idx}, 'maturedYear', this.value)" style="min-width:65px;"></td>
                         <td><input type="number" value="${r.accountNumber}" onchange="updatePdfRow(${idx}, 'accountNumber', this.value)" style="min-width:95px;"></td>
-                        <td><input type="text" value="${r.customerName}" onchange="updatePdfRow(${idx}, 'customerName', this.value)" style="min-width:195px;"></td>
                         <td><input type="text" value="${r.vehicleNumber}" onchange="updatePdfRow(${idx}, 'vehicleNumber', this.value)" style="min-width:115px;"></td>
                         <td><input type="text" value="${r.ins}" onchange="updatePdfRow(${idx}, 'ins', this.value)" style="min-width:60px;"></td>
                         <td><input type="number" value="${r.amount}" onchange="updatePdfRow(${idx}, 'amount', this.value)" style="min-width:95px;"></td>
@@ -778,7 +725,6 @@
                         maturedYear: r.type === 'MATURED' ? (r.maturedYear || String(currentYear)) : null,
                         ins: r.ins,
                         accountNumber: r.accountNumber,
-                        customerName: r.customerName || '',
                         vehicleNumber: r.vehicleNumber || '',
                         amount: r.amount,
                         status: "Pending",
